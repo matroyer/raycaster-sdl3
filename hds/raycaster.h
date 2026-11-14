@@ -47,6 +47,12 @@ _Static_assert(TEX_H > 0 && (TEX_H & (TEX_H - 1)) == 0, "TEX_H must be a power o
 _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >= 1,
                "MIP_LEVELS is too high for TEX_W x TEX_H");
 
+// FPS counter: refreshed every FPS_REFRESH_NS, drawn FPS_SCALE times the
+// size of SDL's 8x8 debug font, FPS_MARGIN pixels from the top left corner
+#define FPS_REFRESH_NS  500000000
+#define FPS_SCALE       2
+#define FPS_MARGIN      8
+
 // Shade factors are fixed point: SHADE_ONE is full brightness
 #define SHADE_SHIFT     8
 #define SHADE_ONE       (1 << SHADE_SHIFT)
@@ -62,6 +68,9 @@ typedef struct      s_sdl
   SDL_Texture     *screen;
   Uint32          *buffer;
   Uint32          *textures[NB_TEX][MIP_LEVELS];
+  Uint64          fps_time;
+  int             fps_frames;
+  double          fps;
 } t_sdl;
 
 typedef struct      s_raycaster
@@ -94,6 +103,8 @@ Uint32    night_factor(double distance);
 int       mip_level(double foot_u, double foot_v);
 int       load_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);
+void      update_fps(t_sdl *sdl);
+void      draw_fps(t_sdl *sdl);
 
 /*
 ** Scales a pixel's channels by factor / SHADE_ONE, so it can only darken:

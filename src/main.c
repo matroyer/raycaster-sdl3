@@ -10,6 +10,9 @@ int           init(t_sdl *sdl, t_raycaster *rc)
   sdl->renderer = NULL;
   sdl->screen = NULL;
   sdl->buffer = NULL;
+  sdl->fps_time = 0;
+  sdl->fps_frames = 0;
+  sdl->fps = 0;
   for (int i = 0; i < NB_TEX; i++)
     for (int l = 0; l < MIP_LEVELS; l++)
       sdl->textures[i][l] = NULL;
@@ -279,6 +282,8 @@ void          render_frame(t_sdl *sdl)
 {
   SDL_UpdateTexture(sdl->screen, NULL, sdl->buffer, WIN_X * sizeof(Uint32));
   SDL_RenderTexture(sdl->renderer, sdl->screen, NULL, NULL);
+  update_fps(sdl);
+  draw_fps(sdl);
   SDL_RenderPresent(sdl->renderer);
 }
 
