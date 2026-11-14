@@ -154,8 +154,30 @@ int           calc_tex_x(t_raycaster *rc)
 }
 
 /*
+** Texels of the full size texture that tex_x moves across from one screen
+** column to the next. The hit point on an x-side wall is
+** pos_y + (wall - pos_x) * ray_dir_y / ray_dir_x; differentiating along the
+** camera plane gives perp_wall_dist * cross / ray_dir_x per unit of camera_x,
+** where cross = plane_x * dir_y - plane_y * dir_x is the same for every ray.
+** y-side walls are symmetric, with ray_dir_y as the divisor.
+*/
+double        wall_footprint_x(t_raycaster *rc)
+{
+  double      cross;
+  double      ray_dir;
+
+  cross = rc->player_plane_x * rc->player_dir_y - rc->player_plane_y * rc->player_dir_x;
+  ray_dir = (rc->side == 0) ? rc->ray_dir_x : rc->ray_dir_y;
+  if (ray_dir == 0)
+    return (TEX_W);
+  return (fabs(rc->perp_wall_dist * cross / ray_dir) * 2.0 / WIN_X * TEX_W);
+}
+
+/*
 ** Wall textures are stored column-major (see texture.c), so a vertical strip
-** reads contiguous memory. The mip level is picked from the vertical step.
+** reads contiguous memory. The mip level is picked from both the vertical
+** texel step and the horizontal one between columns, which grows on walls
+** seen at a grazing angle.
 */
 void          draw_vert_line(t_sdl *sdl, t_raycaster *rc, int x)
 {
@@ -168,7 +190,7 @@ void          draw_vert_line(t_sdl *sdl, t_raycaster *rc, int x)
   Uint32      shade;
 
   step = (double)TEX_H / rc->line_height;
-  level = mip_level(step);
+  level = mip_level(wall_footprint_x(rc), step);
   tex_h = TEX_H >> level;
   step /= (1 << level);
   column = sdl->textures[worldMap[rc->map_x][rc->map_y]][level]
@@ -190,9 +212,11 @@ void          draw_vert_line(t_sdl *sdl, t_raycaster *rc, int x)
 ** mirrored by the ceiling row WIN_Y - y - 1, which is at the same distance.
 ** Rows are sampled at the pixel center (+ 0.5) so the horizon never divides
 ** by zero and every row of the screen gets filled.
-** The mip level is picked per row from the larger of the texel step along
-** the row and between rows. Texture coordinates are walked in 16.16 fixed
-** point; unsigned wraparound is harmless since only the low bits are used.
+** The mip level is picked per row from the texel step along the row and the
+** one between rows (see mip_level). Texture coordinates are walked in 16.16
+** fixed point; unsigned wraparound is harmless since only the low bits are
+** used. Steps go through Sint64 so that converting a large step is still
+** defined behavior, whatever the window size, FOV or MIP_LEVELS.
 */
 void          draw_floor_ceiling(t_sdl *sdl, t_raycaster *rc)
 {
@@ -228,14 +252,13 @@ void          draw_floor_ceiling(t_sdl *sdl, t_raycaster *rc)
     step_y = row_dist * 2 * rc->player_plane_y / WIN_X;
     floor_x = rc->player_pos_x + row_dist * ray_x0;
     floor_y = rc->player_pos_y + row_dist * ray_y0;
-    level = mip_level(fmax(hypot(step_x, step_y), row_dist / row_pos)
-                      * (TEX_W > TEX_H ? TEX_W : TEX_H));
+    level = mip_level(hypot(step_x, step_y) * TEX_W, row_dist / row_pos * TEX_H);
     tex_w = TEX_W >> level;
     tex_h = TEX_H >> level;
     fx = (Uint32)((floor_x - floor(floor_x)) * tex_w * 65536.0);
     fy = (Uint32)((floor_y - floor(floor_y)) * tex_h * 65536.0);
-    step_fx = (Uint32)(Sint32)(step_x * tex_w * 65536.0);
-    step_fy = (Uint32)(Sint32)(step_y * tex_h * 65536.0);
+    step_fx = (Uint32)(Sint64)(step_x * tex_w * 65536.0);
+    step_fy = (Uint32)(Sint64)(step_y * tex_h * 65536.0);
     floor_tex = sdl->textures[FLOOR_TEX][level];
     ceiling_tex = sdl->textures[CEILING_TEX][level];
     floor_row = sdl->buffer + y * WIN_X;

@@ -62,20 +62,16 @@ static void   build_mipmaps(Uint32 **mip, int w, int h)
 */
 static int    alloc_mipmaps(Uint32 **mip)
 {
-  size_t      offset;
+  size_t      offsets[MIP_LEVELS + 1];
 
-  offset = 0;
+  offsets[0] = 0;
   for (int l = 0; l < MIP_LEVELS; l++)
-    offset += (size_t)(TEX_W >> l) * (TEX_H >> l);
-  mip[0] = SDL_malloc(offset * sizeof(Uint32));
+    offsets[l + 1] = offsets[l] + (size_t)(TEX_W >> l) * (TEX_H >> l);
+  mip[0] = SDL_malloc(offsets[MIP_LEVELS] * sizeof(Uint32));
   if (!mip[0])
     return (-1);
-  offset = 0;
-  for (int l = 0; l < MIP_LEVELS; l++)
-  {
-    mip[l] = mip[0] + offset;
-    offset += (size_t)(TEX_W >> l) * (TEX_H >> l);
-  }
+  for (int l = 1; l < MIP_LEVELS; l++)
+    mip[l] = mip[0] + offsets[l];
   return (0);
 }
 

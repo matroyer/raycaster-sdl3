@@ -19,18 +19,22 @@ Uint32        night_factor(double distance)
 }
 
 /*
-** Mipmap level to sample when one screen pixel covers texels_per_pixel
-** texels of the full size texture: floor(log2), clamped to the levels we have.
+** Mipmap level to sample when one screen pixel covers foot_u by foot_v texels
+** of the full size texture. The level comes from the pixel's area,
+** sqrt(foot_u * foot_v): the larger axis alone would over-blur surfaces seen
+** at a grazing angle, and the smaller axis alone would let them alias.
+** Returns floor(log2), clamped to the levels we have.
 */
-int           mip_level(double texels_per_pixel)
+int           mip_level(double foot_u, double foot_v)
 {
+  double      texels_per_pixel;
   int         level;
 
-  level = 0;
-  while (texels_per_pixel >= 2.0 && level < MIP_LEVELS - 1)
-  {
-    texels_per_pixel /= 2.0;
-    level++;
-  }
+  texels_per_pixel = sqrt(foot_u * foot_v);
+  if (!(texels_per_pixel >= 2.0))
+    return (0);
+  level = ilogb(texels_per_pixel);
+  if (level > MIP_LEVELS - 1)
+    level = MIP_LEVELS - 1;
   return (level);
 }

@@ -48,7 +48,11 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
                "MIP_LEVELS is too high for TEX_W x TEX_H");
 
 // Shade factors are fixed point: SHADE_ONE is full brightness
-#define SHADE_ONE       256
+#define SHADE_SHIFT     8
+#define SHADE_ONE       (1 << SHADE_SHIFT)
+
+// shade_pixel multiplies 8-bit channels packed 16 bits apart by the factor
+_Static_assert(SHADE_SHIFT <= 8, "SHADE_ONE must be at most 256 for shade_pixel");
 
 // Structures
 typedef struct      s_sdl
@@ -87,22 +91,26 @@ typedef struct      s_raycaster
 
 // Proto
 Uint32    night_factor(double distance);
-int       mip_level(double texels_per_pixel);
+int       mip_level(double foot_u, double foot_v);
 int       load_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);
 
 /*
-** Scales a pixel's channels by factor / SHADE_ONE. Red and blue are scaled
-** with a single multiply: each 8-bit channel times 256 still fits below the
-** next one. Defined here so it is inlined in the per-pixel loops.
+** Scales a pixel's channels by factor / SHADE_ONE, so it can only darken:
+** factors above SHADE_ONE are clamped. Red and blue are scaled with a single
+** multiply, which needs factor <= 256 so red stays within 32 bits.
+** Defined here so it is inlined in the per-pixel loops, where the clamp on
+** the loop-invariant factor is hoisted out.
 */
 static inline Uint32 shade_pixel(Uint32 pixel, Uint32 factor)
 {
   Uint32      rb;
   Uint32      g;
 
-  rb = (((pixel & 0xFF00FF) * factor) >> 8) & 0xFF00FF;
-  g = (((pixel & 0x00FF00) * factor) >> 8) & 0x00FF00;
+  if (factor > SHADE_ONE)
+    factor = SHADE_ONE;
+  rb = (((pixel & 0xFF00FF) * factor) >> SHADE_SHIFT) & 0xFF00FF;
+  g = (((pixel & 0x00FF00) * factor) >> SHADE_SHIFT) & 0x00FF00;
   return (rb | g);
 }
 
