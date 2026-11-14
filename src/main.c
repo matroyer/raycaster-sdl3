@@ -322,6 +322,8 @@ int           handle_events(t_raycaster *rc)
       return (-1);
     if (event.type == SDL_EVENT_KEY_DOWN)
     {
+      if (event.key.key == SDLK_ESCAPE)
+        return (-1);
       if (event.key.key == SDLK_UP)
         try_move(rc, rc->player_dir_x * MV_SPEED, rc->player_dir_y * MV_SPEED);
       else if (event.key.key == SDLK_DOWN)
