@@ -12,31 +12,96 @@
 static const char *g_texture_files[NB_TEX] =
 {
   [0] = NULL,
-  [1] = "pics/eagle.png",
-  [2] = "pics/redbrick.png",
-  [3] = "pics/purplestone.png",
-  [4] = "pics/colorstone.png",
-  [5] = "pics/bluestone.png",
-  [FLOOR_TEX] = "pics/greystone.png",
+  [1] = "pics/concrete_wall.png",
+  [2] = "pics/bricks_orange.png",
+  [3] = "pics/dirt.png",
+  [4] = "pics/stones.png",
+  [5] = "pics/grass.png",
+  [FLOOR_TEX] = "pics/cobblestones.png",
   [CEILING_TEX] = "pics/wood.png"
 };
 
-static Uint32 *load_texture(const char *base_path, const char *file)
+/*
+** Fills levels 1+ of a mip chain from level 0 by averaging 2x2 blocks.
+** w and h are the level 0 dimensions in memory order (w is the contiguous one).
+** Each channel sum of 4 pixels fits in 10 bits, so red and blue are summed
+** together without overlapping.
+*/
+static void   build_mipmaps(Uint32 **mip, int w, int h)
+{
+  const Uint32 *src;
+  Uint32      *dst;
+  Uint32      p[4];
+  Uint32      rb;
+  Uint32      g;
+  int         sw;
+
+  for (int l = 1; l < MIP_LEVELS; l++)
+  {
+    src = mip[l - 1];
+    dst = mip[l];
+    sw = w >> (l - 1);
+    for (int y = 0; y < (h >> l); y++)
+      for (int x = 0; x < (w >> l); x++)
+      {
+        p[0] = src[(2 * y) * sw + 2 * x];
+        p[1] = src[(2 * y) * sw + 2 * x + 1];
+        p[2] = src[(2 * y + 1) * sw + 2 * x];
+        p[3] = src[(2 * y + 1) * sw + 2 * x + 1];
+        rb = (p[0] & 0xFF00FF) + (p[1] & 0xFF00FF) + (p[2] & 0xFF00FF)
+          + (p[3] & 0xFF00FF) + 0x020002;
+        g = (p[0] & 0x00FF00) + (p[1] & 0x00FF00) + (p[2] & 0x00FF00)
+          + (p[3] & 0x00FF00) + 0x000200;
+        dst[y * (w >> l) + x] = ((rb >> 2) & 0xFF00FF) | ((g >> 2) & 0x00FF00);
+      }
+  }
+}
+
+/*
+** Allocates all mip levels of a texture in one block (mip[0] owns it).
+*/
+static int    alloc_mipmaps(Uint32 **mip)
+{
+  size_t      offset;
+
+  offset = 0;
+  for (int l = 0; l < MIP_LEVELS; l++)
+    offset += (size_t)(TEX_W >> l) * (TEX_H >> l);
+  mip[0] = SDL_malloc(offset * sizeof(Uint32));
+  if (!mip[0])
+    return (-1);
+  offset = 0;
+  for (int l = 0; l < MIP_LEVELS; l++)
+  {
+    mip[l] = mip[0] + offset;
+    offset += (size_t)(TEX_W >> l) * (TEX_H >> l);
+  }
+  return (0);
+}
+
+/*
+** Loads a PNG into a mip chain. Wall textures are stored transposed
+** (column-major, pixel (x, y) at x * TEX_H + y) because they are drawn as
+** vertical strips; floor and ceiling textures stay row-major.
+*/
+static int    load_texture(const char *base_path, const char *file,
+                           bool transpose, Uint32 **mip)
 {
   char        *path;
   SDL_Surface *png;
   SDL_Surface *surface;
-  Uint32      *pixels;
+  const Uint32 *row;
+  int         ret;
 
-  pixels = NULL;
+  ret = -1;
   if (SDL_asprintf(&path, "%s%s", base_path, file) < 0)
-    return (NULL);
+    return (-1);
   png = SDL_LoadPNG(path);
   if (!png)
   {
     fprintf(stderr, "Cannot load %s (%s)\n", path, SDL_GetError());
     SDL_free(path);
-    return (NULL);
+    return (-1);
   }
   surface = SDL_ConvertSurface(png, PIXEL_FORMAT);
   SDL_DestroySurface(png);
@@ -44,14 +109,23 @@ static Uint32 *load_texture(const char *base_path, const char *file)
     fprintf(stderr, "Cannot convert %s (%s)\n", path, SDL_GetError());
   else if (surface->w != TEX_W || surface->h != TEX_H)
     fprintf(stderr, "%s must be %dx%d\n", path, TEX_W, TEX_H);
-  else if ((pixels = SDL_malloc(TEX_W * TEX_H * sizeof(Uint32))) != NULL)
+  else if (alloc_mipmaps(mip) == 0)
+  {
     for (int y = 0; y < TEX_H; y++)
-      SDL_memcpy(pixels + y * TEX_W,
-                 (Uint8 *)surface->pixels + y * surface->pitch,
-                 TEX_W * sizeof(Uint32));
+    {
+      row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+      for (int x = 0; x < TEX_W; x++)
+        mip[0][transpose ? x * TEX_H + y : y * TEX_W + x] = row[x];
+    }
+    if (transpose)
+      build_mipmaps(mip, TEX_H, TEX_W);
+    else
+      build_mipmaps(mip, TEX_W, TEX_H);
+    ret = 0;
+  }
   SDL_DestroySurface(surface);
   SDL_free(path);
-  return (pixels);
+  return (ret);
 }
 
 static int    check_map(void)
@@ -83,8 +157,8 @@ int           load_textures(t_sdl *sdl)
       fprintf(stderr, "Texture %d has no file\n", i);
       return (-1);
     }
-    sdl->textures[i] = load_texture(base_path, g_texture_files[i]);
-    if (!sdl->textures[i])
+    if (load_texture(base_path, g_texture_files[i], i <= NB_WALL_TEX,
+                     sdl->textures[i]) != 0)
       return (-1);
   }
   return (0);
@@ -94,7 +168,8 @@ void          free_textures(t_sdl *sdl)
 {
   for (int i = 0; i < NB_TEX; i++)
   {
-    SDL_free(sdl->textures[i]);
-    sdl->textures[i] = NULL;
+    SDL_free(sdl->textures[i][0]);
+    for (int l = 0; l < MIP_LEVELS; l++)
+      sdl->textures[i][l] = NULL;
   }
 }

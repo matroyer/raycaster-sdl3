@@ -11,7 +11,8 @@ int           init(t_sdl *sdl, t_raycaster *rc)
   sdl->screen = NULL;
   sdl->buffer = NULL;
   for (int i = 0; i < NB_TEX; i++)
-    sdl->textures[i] = NULL;
+    for (int l = 0; l < MIP_LEVELS; l++)
+      sdl->textures[i][l] = NULL;
   rc->player_pos_x = INIT_P_POS_X;
   rc->player_pos_y = INIT_P_POS_Y;
   rc->player_dir_x = INIT_P_DIR_X;
@@ -152,27 +153,35 @@ int           calc_tex_x(t_raycaster *rc)
   return (tex_x);
 }
 
+/*
+** Wall textures are stored column-major (see texture.c), so a vertical strip
+** reads contiguous memory. The mip level is picked from the vertical step.
+*/
 void          draw_vert_line(t_sdl *sdl, t_raycaster *rc, int x)
 {
-  Uint32      *texture;
-  int         tex_x;
+  const Uint32 *column;
+  int         level;
+  int         tex_h;
   int         tex_y;
   double      step;
   double      tex_pos;
-  double      shade;
+  Uint32      shade;
 
-  texture = sdl->textures[worldMap[rc->map_x][rc->map_y]];
-  tex_x = calc_tex_x(rc);
   step = (double)TEX_H / rc->line_height;
+  level = mip_level(step);
+  tex_h = TEX_H >> level;
+  step /= (1 << level);
+  column = sdl->textures[worldMap[rc->map_x][rc->map_y]][level]
+    + (calc_tex_x(rc) >> level) * tex_h;
   tex_pos = (rc->draw_start - WIN_Y / 2 + rc->line_height / 2) * step;
   shade = night_factor(rc->perp_wall_dist);
   if (rc->side == 1)
     shade /= 2;
   for (int y = rc->draw_start; y <= rc->draw_end; y++)
   {
-    tex_y = (int)tex_pos & (TEX_H - 1);
+    tex_y = (int)tex_pos & (tex_h - 1);
     tex_pos += step;
-    sdl->buffer[y * WIN_X + x] = shade_pixel(texture[tex_y * TEX_W + tex_x], shade);
+    sdl->buffer[y * WIN_X + x] = shade_pixel(column[tex_y], shade);
   }
 }
 
@@ -181,36 +190,64 @@ void          draw_vert_line(t_sdl *sdl, t_raycaster *rc, int x)
 ** mirrored by the ceiling row WIN_Y - y - 1, which is at the same distance.
 ** Rows are sampled at the pixel center (+ 0.5) so the horizon never divides
 ** by zero and every row of the screen gets filled.
+** The mip level is picked per row from the larger of the texel step along
+** the row and between rows. Texture coordinates are walked in 16.16 fixed
+** point; unsigned wraparound is harmless since only the low bits are used.
 */
 void          draw_floor_ceiling(t_sdl *sdl, t_raycaster *rc)
 {
+  const Uint32 *floor_tex;
+  const Uint32 *ceiling_tex;
+  Uint32      *floor_row;
+  Uint32      *ceiling_row;
   double      ray_x0;
   double      ray_y0;
+  double      row_pos;
   double      row_dist;
   double      floor_x;
   double      floor_y;
   double      step_x;
   double      step_y;
-  double      shade;
-  int         tex_off;
+  int         level;
+  int         tex_w;
+  int         tex_h;
+  Uint32      fx;
+  Uint32      fy;
+  Uint32      step_fx;
+  Uint32      step_fy;
+  Uint32      shade;
+  Uint32      tex_off;
 
   ray_x0 = rc->player_dir_x - rc->player_plane_x;
   ray_y0 = rc->player_dir_y - rc->player_plane_y;
   for (int y = WIN_Y / 2; y < WIN_Y; y++)
   {
-    row_dist = (0.5 * WIN_Y) / (y - WIN_Y / 2 + 0.5);
+    row_pos = y - WIN_Y / 2 + 0.5;
+    row_dist = (0.5 * WIN_Y) / row_pos;
     step_x = row_dist * 2 * rc->player_plane_x / WIN_X;
     step_y = row_dist * 2 * rc->player_plane_y / WIN_X;
     floor_x = rc->player_pos_x + row_dist * ray_x0;
     floor_y = rc->player_pos_y + row_dist * ray_y0;
+    level = mip_level(fmax(hypot(step_x, step_y), row_dist / row_pos)
+                      * (TEX_W > TEX_H ? TEX_W : TEX_H));
+    tex_w = TEX_W >> level;
+    tex_h = TEX_H >> level;
+    fx = (Uint32)((floor_x - floor(floor_x)) * tex_w * 65536.0);
+    fy = (Uint32)((floor_y - floor(floor_y)) * tex_h * 65536.0);
+    step_fx = (Uint32)(Sint32)(step_x * tex_w * 65536.0);
+    step_fy = (Uint32)(Sint32)(step_y * tex_h * 65536.0);
+    floor_tex = sdl->textures[FLOOR_TEX][level];
+    ceiling_tex = sdl->textures[CEILING_TEX][level];
+    floor_row = sdl->buffer + y * WIN_X;
+    ceiling_row = sdl->buffer + (WIN_Y - y - 1) * WIN_X;
     shade = night_factor(row_dist);
     for (int x = 0; x < WIN_X; x++)
     {
-      tex_off = ((int)(TEX_H * (floor_y - floor(floor_y))) & (TEX_H - 1)) * TEX_W + ((int)(TEX_W * (floor_x - floor(floor_x))) & (TEX_W - 1));
-      floor_x += step_x;
-      floor_y += step_y;
-      sdl->buffer[y * WIN_X + x] = shade_pixel(sdl->textures[FLOOR_TEX][tex_off], shade);
-      sdl->buffer[(WIN_Y - y - 1) * WIN_X + x] = shade_pixel(sdl->textures[CEILING_TEX][tex_off], shade);
+      tex_off = ((fy >> 16) & (tex_h - 1)) * tex_w + ((fx >> 16) & (tex_w - 1));
+      fx += step_fx;
+      fy += step_fy;
+      floor_row[x] = shade_pixel(floor_tex[tex_off], shade);
+      ceiling_row[x] = shade_pixel(ceiling_tex[tex_off], shade);
     }
   }
 }
