@@ -22,6 +22,16 @@ static const char *g_texture_files[NB_TEX] =
 };
 
 /*
+** Minimap icons, MINIMAP_ICON x MINIMAP_ICON, kept with their alpha channel.
+*/
+static const char *g_minimap_files[NB_MINIMAP_ICONS] =
+{
+  [MINIMAP_WALL] = "pics/minimap/wall.png",
+  [MINIMAP_FLOOR] = "pics/minimap/floor.png",
+  [MINIMAP_PLAYER] = "pics/minimap/party_marker.png"
+};
+
+/*
 ** Fills levels 1+ of a mip chain from level 0 by averaging 2x2 blocks.
 ** w and h are the level 0 dimensions in memory order (w is the contiguous one).
 ** Each channel sum of 4 pixels fits in 10 bits, so red and blue are summed
@@ -76,6 +86,43 @@ static int    alloc_mipmaps(Uint32 **mip)
 }
 
 /*
+** Loads a PNG relative to base_path and converts it to format. Returns NULL
+** after printing why if it cannot be loaded or is not w x h.
+*/
+static SDL_Surface *open_png(const char *base_path, const char *file,
+                             SDL_PixelFormat format, int w, int h)
+{
+  char        *path;
+  SDL_Surface *png;
+  SDL_Surface *surface;
+
+  if (SDL_asprintf(&path, "%s%s", base_path, file) < 0)
+  {
+    fprintf(stderr, "Cannot build the path of %s\n", file);
+    return (NULL);
+  }
+  png = SDL_LoadPNG(path);
+  if (!png)
+  {
+    fprintf(stderr, "Cannot load %s (%s)\n", path, SDL_GetError());
+    SDL_free(path);
+    return (NULL);
+  }
+  surface = SDL_ConvertSurface(png, format);
+  SDL_DestroySurface(png);
+  if (!surface)
+    fprintf(stderr, "Cannot convert %s (%s)\n", path, SDL_GetError());
+  else if (surface->w != w || surface->h != h)
+  {
+    fprintf(stderr, "%s must be %dx%d\n", path, w, h);
+    SDL_DestroySurface(surface);
+    surface = NULL;
+  }
+  SDL_free(path);
+  return (surface);
+}
+
+/*
 ** Loads a PNG into a mip chain. Wall textures are stored transposed
 ** (column-major, pixel (x, y) at x * TEX_H + y) because they are drawn as
 ** vertical strips; floor and ceiling textures stay row-major.
@@ -83,45 +130,29 @@ static int    alloc_mipmaps(Uint32 **mip)
 static int    load_texture(const char *base_path, const char *file,
                            bool transpose, Uint32 **mip)
 {
-  char        *path;
-  SDL_Surface *png;
   SDL_Surface *surface;
   const Uint32 *row;
-  int         ret;
 
-  ret = -1;
-  if (SDL_asprintf(&path, "%s%s", base_path, file) < 0)
-    return (-1);
-  png = SDL_LoadPNG(path);
-  if (!png)
-  {
-    fprintf(stderr, "Cannot load %s (%s)\n", path, SDL_GetError());
-    SDL_free(path);
-    return (-1);
-  }
-  surface = SDL_ConvertSurface(png, PIXEL_FORMAT);
-  SDL_DestroySurface(png);
+  surface = open_png(base_path, file, PIXEL_FORMAT, TEX_W, TEX_H);
   if (!surface)
-    fprintf(stderr, "Cannot convert %s (%s)\n", path, SDL_GetError());
-  else if (surface->w != TEX_W || surface->h != TEX_H)
-    fprintf(stderr, "%s must be %dx%d\n", path, TEX_W, TEX_H);
-  else if (alloc_mipmaps(mip) == 0)
+    return (-1);
+  if (alloc_mipmaps(mip) != 0)
   {
-    for (int y = 0; y < TEX_H; y++)
-    {
-      row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
-      for (int x = 0; x < TEX_W; x++)
-        mip[0][transpose ? x * TEX_H + y : y * TEX_W + x] = row[x];
-    }
-    if (transpose)
-      build_mipmaps(mip, TEX_H, TEX_W);
-    else
-      build_mipmaps(mip, TEX_W, TEX_H);
-    ret = 0;
+    SDL_DestroySurface(surface);
+    return (-1);
   }
+  for (int y = 0; y < TEX_H; y++)
+  {
+    row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+    for (int x = 0; x < TEX_W; x++)
+      mip[0][transpose ? x * TEX_H + y : y * TEX_W + x] = row[x];
+  }
+  if (transpose)
+    build_mipmaps(mip, TEX_H, TEX_W);
+  else
+    build_mipmaps(mip, TEX_W, TEX_H);
   SDL_DestroySurface(surface);
-  SDL_free(path);
-  return (ret);
+  return (0);
 }
 
 static int    check_map(void)
@@ -156,6 +187,40 @@ int           load_textures(t_sdl *sdl)
     if (load_texture(base_path, g_texture_files[i], i <= NB_WALL_TEX,
                      sdl->textures[i]) != 0)
       return (-1);
+  }
+  return (0);
+}
+
+/*
+** Loads the minimap icons as row-major ARGB8888 into sdl->minimap_icons.
+*/
+int           load_minimap_icons(t_sdl *sdl)
+{
+  const char  *base_path;
+  SDL_Surface *surface;
+  const Uint32 *row;
+
+  base_path = SDL_GetBasePath();
+  if (!base_path)
+    base_path = "";
+  for (int i = 0; i < NB_MINIMAP_ICONS; i++)
+  {
+    if (!g_minimap_files[i])
+    {
+      fprintf(stderr, "Minimap icon %d has no file\n", i);
+      return (-1);
+    }
+    surface = open_png(base_path, g_minimap_files[i], SDL_PIXELFORMAT_ARGB8888,
+                       MINIMAP_ICON, MINIMAP_ICON);
+    if (!surface)
+      return (-1);
+    for (int y = 0; y < MINIMAP_ICON; y++)
+    {
+      row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+      for (int x = 0; x < MINIMAP_ICON; x++)
+        sdl->minimap_icons[i][y * MINIMAP_ICON + x] = row[x];
+    }
+    SDL_DestroySurface(surface);
   }
   return (0);
 }

@@ -54,24 +54,28 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define FPS_MARGIN      8
 
 // Minimap: MINIMAP_SIZE pixels square, MINIMAP_MARGIN pixels from the top
-// right corner, MINIMAP_CELL pixels per map cell, centered on the player.
-// Empty cells show the scene darkened to MINIMAP_DIM / SHADE_ONE.
-#define MINIMAP_SIZE      200
+// right corner, centered on the player. Each map cell is drawn with a
+// MINIMAP_ICON x MINIMAP_ICON icon from pics/minimap (see texture.c), at
+// MINIMAP_CELL pixels per cell: equal sizes keep the icons crisp.
+// Empty cells show the scene darkened to MINIMAP_DIM / SHADE_ONE under them.
+#define MINIMAP_SIZE      240
 #define MINIMAP_MARGIN    8
-#define MINIMAP_CELL      12
+#define MINIMAP_ICON      16
+#define MINIMAP_CELL      MINIMAP_ICON
 #define MINIMAP_BORDER    2
-#define MINIMAP_PLAYER_R  3
-#define MINIMAP_DIR_LEN   1.0
 #define MINIMAP_DIM       (SHADE_ONE / 3)
 #define MINIMAP_FRAME     0xC0C0C0
 #define MINIMAP_OUTSIDE   0x000000
-#define MINIMAP_PLAYER    0xFF3030
+#define MINIMAP_WALL      0
+#define MINIMAP_FLOOR     1
+#define MINIMAP_PLAYER    2
+#define NB_MINIMAP_ICONS  3
 
 _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
                && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y,
                "the minimap does not fit in the window");
-_Static_assert(MINIMAP_PLAYER_R < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
-               "the minimap player marker does not fit in the minimap");
+_Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
+               "the player icon does not fit in the minimap");
 
 // Shade factors are fixed point: SHADE_ONE is full brightness
 #define SHADE_SHIFT     8
@@ -91,6 +95,7 @@ typedef struct      s_sdl
   Uint64          fps_time;
   int             fps_frames;
   double          fps;
+  Uint32          minimap_icons[NB_MINIMAP_ICONS][MINIMAP_ICON * MINIMAP_ICON];
 } t_sdl;
 
 typedef struct      s_raycaster
@@ -125,6 +130,7 @@ int       load_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
+int       load_minimap_icons(t_sdl *sdl);
 void      draw_minimap(t_sdl *sdl, t_raycaster *rc);
 
 /*

@@ -46,7 +46,7 @@ int           init(t_sdl *sdl, t_raycaster *rc)
     fprintf(stderr,"Screen buffer allocation failed\n");
     return (-1);
   }
-  if (load_textures(sdl) != 0)
+  if (load_textures(sdl) != 0 || load_minimap_icons(sdl) != 0)
     return (-1);
   return (0);
 }
