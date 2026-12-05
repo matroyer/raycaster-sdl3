@@ -13,6 +13,7 @@ int           init(t_sdl *sdl, t_raycaster *rc)
   sdl->fps_time = 0;
   sdl->fps_frames = 0;
   sdl->fps = 0;
+  sdl->minimap_frame = NULL;
   sdl->hud_icons = NULL;
   sdl->hud_hover = -1;
   sdl->hud_pressed = -1;
@@ -288,7 +289,7 @@ void          render_frame(t_sdl *sdl)
 
 /*
 ** Keys for the player actions: the arrows move forward and back and turn,
-** and the keys on each side of the forward key strafe (Q and E on QWERTY,
+** and the keys on each side of the W position strafe (Q and E on QWERTY,
 ** A and E on AZERTY: they are read by position). -1 for other keys.
 */
 static int    key_action(SDL_KeyboardEvent *key)

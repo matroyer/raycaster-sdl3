@@ -245,7 +245,8 @@ static int    load_icon(const char *base_path, const char *file, int size,
 }
 
 /*
-** Loads the minimap icons into sdl->minimap_icons.
+** Loads the minimap icons into sdl->minimap_icons and its frame, a
+** MINIMAP_SIZE x MINIMAP_SIZE image, into sdl->minimap_frame.
 */
 int           load_minimap_icons(t_sdl *sdl)
 {
@@ -263,7 +264,15 @@ int           load_minimap_icons(t_sdl *sdl)
                   sdl->minimap_icons[i]) != 0)
       return (-1);
   }
-  return (0);
+  sdl->minimap_frame = SDL_malloc((size_t)MINIMAP_SIZE * MINIMAP_SIZE
+                                  * sizeof(Uint32));
+  if (!sdl->minimap_frame)
+  {
+    fprintf(stderr, "Minimap frame allocation failed\n");
+    return (-1);
+  }
+  return (load_icon(base_path, "pics/hud/automap_frame.png", MINIMAP_SIZE,
+                    sdl->minimap_frame));
 }
 
 /*
@@ -311,6 +320,8 @@ int           load_hud_icons(t_sdl *sdl)
 
 void          free_textures(t_sdl *sdl)
 {
+  SDL_free(sdl->minimap_frame);
+  sdl->minimap_frame = NULL;
   SDL_free(sdl->hud_icons);
   sdl->hud_icons = NULL;
   for (int i = 0; i < NB_TEX; i++)

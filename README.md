@@ -11,10 +11,13 @@ Quick implementation of [Lode's Raycaster Tutorial](https://lodev.org/cgtutor/ra
 
 ## How to use
 
-This Raycaster uses the following inputs:
+The player moves on the grid, one cell or one quarter turn at a time. This Raycaster uses the following inputs:
 
 - `Up` Move forward
 - `Down` Move backward
 - `Left` Turn left
 - `Right` Turn right
+- `Q` / `E` Strafe left / right (`A` / `E` on AZERTY: the keys are read by position)
 - `Escape` Close the game
+
+The six buttons at the bottom of the screen move, strafe and turn with a left click.

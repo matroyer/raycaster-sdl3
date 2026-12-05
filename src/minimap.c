@@ -45,7 +45,7 @@ static Uint32 minimap_cell_color(t_sdl *sdl, double map_x, double map_y, Uint32 
 ** right is +y, so the facing direction on screen is f = (dir_y, dir_x) and
 ** the player's right is r = (-f_y, f_x), which is the camera plane on screen.
 ** Each pixel is mapped back to the icon: u along r, v along -f.
-** dir stays a unit vector, since rotate only rotates it.
+** dir stays a unit vector, since set_view takes it from cos and sin.
 */
 static void   draw_minimap_player(t_sdl *sdl, t_raycaster *rc, int left, int top)
 {
@@ -83,38 +83,48 @@ static void   draw_minimap_player(t_sdl *sdl, t_raycaster *rc, int left, int top
 }
 
 /*
+** Blends the frame over the whole minimap square. Its center is transparent
+** and its inner edge is a soft shadow over the map.
+*/
+static void   draw_minimap_frame(t_sdl *sdl, int left, int top)
+{
+  Uint32      *row;
+
+  for (int j = 0; j < MINIMAP_SIZE; j++)
+  {
+    row = sdl->buffer + (top + j) * WIN_X + left;
+    for (int i = 0; i < MINIMAP_SIZE; i++)
+      row[i] = blend_pixel(row[i], sdl->minimap_frame[j * MINIMAP_SIZE + i]);
+  }
+}
+
+/*
 ** Draws a MINIMAP_SIZE square minimap in the top right corner, centered on
 ** the player, with north (-x) up: it scrolls under the player without
 ** rotating. Each pixel is sampled at its center, MINIMAP_CELL pixels per
 ** map cell, so the minimap rows and columns follow the layout of map.c.
+** The frame is drawn last, so the map is only drawn inside MINIMAP_BORDER.
 */
 void          draw_minimap(t_sdl *sdl, t_raycaster *rc)
 {
   Uint32      *pixel;
   int         left;
   int         top;
-  int         border;
   double      map_x;
   double      map_y;
 
   left = WIN_X - MINIMAP_MARGIN - MINIMAP_SIZE;
   top = MINIMAP_MARGIN;
-  for (int j = 0; j < MINIMAP_SIZE; j++)
+  for (int j = MINIMAP_BORDER; j < MINIMAP_SIZE - MINIMAP_BORDER; j++)
   {
     map_x = rc->player_pos_x + (j + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
-    for (int i = 0; i < MINIMAP_SIZE; i++)
+    for (int i = MINIMAP_BORDER; i < MINIMAP_SIZE - MINIMAP_BORDER; i++)
     {
       pixel = sdl->buffer + (top + j) * WIN_X + left + i;
-      border = (i < MINIMAP_BORDER || i >= MINIMAP_SIZE - MINIMAP_BORDER
-                || j < MINIMAP_BORDER || j >= MINIMAP_SIZE - MINIMAP_BORDER);
-      if (border)
-      {
-        *pixel = MINIMAP_FRAME;
-        continue;
-      }
       map_y = rc->player_pos_y + (i + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
       *pixel = minimap_cell_color(sdl, map_x, map_y, *pixel);
     }
   }
   draw_minimap_player(sdl, rc, left, top);
+  draw_minimap_frame(sdl, left, top);
 }

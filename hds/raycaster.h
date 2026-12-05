@@ -54,17 +54,18 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define FPS_MARGIN      8
 
 // Minimap: MINIMAP_SIZE pixels square, MINIMAP_MARGIN pixels from the top
-// right corner, centered on the player. Each map cell is drawn with a
+// right corner, centered on the player. pics/hud/automap_frame.png, of that
+// size, is drawn over it; the map fills what is inside the MINIMAP_BORDER
+// outermost pixels, which the frame covers entirely. Each map cell is drawn with a
 // MINIMAP_ICON x MINIMAP_ICON icon from pics/minimap (see texture.c), at
 // MINIMAP_CELL pixels per cell: equal sizes keep the icons crisp.
 // Empty cells show the scene darkened to MINIMAP_DIM / SHADE_ONE under them.
-#define MINIMAP_SIZE      240
+#define MINIMAP_SIZE      256
 #define MINIMAP_MARGIN    8
 #define MINIMAP_ICON      16
 #define MINIMAP_CELL      MINIMAP_ICON
-#define MINIMAP_BORDER    2
+#define MINIMAP_BORDER    13
 #define MINIMAP_DIM       (SHADE_ONE / 3)
-#define MINIMAP_FRAME     0xC0C0C0
 #define MINIMAP_OUTSIDE   0x000000
 #define MINIMAP_WALL      0
 #define MINIMAP_FLOOR     1
@@ -127,6 +128,7 @@ typedef struct      s_sdl
   int             fps_frames;
   double          fps;
   Uint32          minimap_icons[NB_MINIMAP_ICONS][MINIMAP_ICON * MINIMAP_ICON];
+  Uint32          *minimap_frame;
   Uint32          *hud_icons;
   int             hud_hover;
   int             hud_pressed;
