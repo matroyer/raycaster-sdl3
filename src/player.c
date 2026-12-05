@@ -11,7 +11,9 @@
 ** PLANE_LEN * (sin, -cos). Turning left adds a quarter turn.
 ** An action moves cell_x, cell_y and facing to the target right away and
 ** animates pos, dir and plane towards it over
-** MOVE_ANIM_NS; actions are ignored until the animation ends.
+** MOVE_ANIM_NS. A step that is not possible bumps instead: the view moves a
+** little towards the wall and back. An action asked during an animation is
+** queued (only the last one is kept) and starts right when it ends.
 */
 
 // Cell offset of a step towards each facing
@@ -78,6 +80,8 @@ void          init_player(t_player *player, t_level *level)
   player->facing = level->start_facing;
   player->moving = false;
   player->anim_start = 0;
+  player->bumping = false;
+  player->queued = -1;
   player->to_angle = player->facing * SDL_PI_D / 2;
   set_view(player, player->cell_x + 0.5, player->cell_y + 0.5, player->to_angle);
   reveal_around(player, level);
@@ -101,17 +105,27 @@ int           player_can(const t_player *player, const t_level *level, int actio
   return (target && target->type == CELL_FLOOR);
 }
 
-void          player_action(t_player *player, t_level *level, int action)
+/*
+** Starts action at time start, from the cell center the player stands on.
+** A step that is not possible starts a bump towards it.
+*/
+static void   start_action(t_player *player, t_level *level, int action,
+                           Uint64 start)
 {
   int         f;
 
-  if (player->moving || !player_can(player, level, action))
-    return;
+  f = step_facing(player, action);
   player->from_x = player->pos_x;
   player->from_y = player->pos_y;
   player->from_angle = player->to_angle;
-  f = step_facing(player, action);
-  if (f >= 0)
+  if (!player_can(player, level, action))
+  {
+    if (f < 0)
+      return;
+    player->bumping = true;
+    player->bump_facing = f;
+  }
+  else if (f >= 0)
   {
     player->cell_x += g_step_x[f];
     player->cell_y += g_step_y[f];
@@ -128,30 +142,58 @@ void          player_action(t_player *player, t_level *level, int action)
     player->to_angle -= SDL_PI_D / 2;
   }
   player->moving = true;
-  player->anim_start = SDL_GetTicksNS();
+  player->anim_start = start;
+}
+
+void          player_action(t_player *player, t_level *level, int action)
+{
+  update_player(player, level);
+  if (player->moving)
+    player->queued = action;
+  else
+    start_action(player, level, action, SDL_GetTicksNS());
 }
 
 /*
-** Moves the view along the current animation, eased in and out with a
-** smoothstep. At the end the angle is wrapped back to facing * pi / 2 so
-** it does not grow with every turn.
+** Moves the view along the current animation. Steps and turns are eased in
+** and out with a smoothstep; a bump goes out and back along a sine. At the
+** end the angle is wrapped back to facing * pi / 2 so it does not grow with
+** every turn, and the queued action, if any, starts from the time the
+** animation ended, so held keys chain steps without a pause.
 */
-void          update_player(t_player *player)
+void          update_player(t_player *player, t_level *level)
 {
+  Uint64      duration;
   double      t;
   double      to_x;
   double      to_y;
+  int         action;
 
   if (!player->moving)
     return;
   to_x = player->cell_x + 0.5;
   to_y = player->cell_y + 0.5;
-  t = (double)(SDL_GetTicksNS() - player->anim_start) / MOVE_ANIM_NS;
+  duration = player->bumping ? BUMP_ANIM_NS : MOVE_ANIM_NS;
+  t = (double)(SDL_GetTicksNS() - player->anim_start) / duration;
   if (t >= 1)
   {
     player->moving = false;
+    player->bumping = false;
     player->to_angle = player->facing * SDL_PI_D / 2;
     set_view(player, to_x, to_y, player->to_angle);
+    if (player->queued < 0)
+      return;
+    action = player->queued;
+    player->queued = -1;
+    start_action(player, level, action, player->anim_start + duration);
+    update_player(player, level);
+    return;
+  }
+  if (player->bumping)
+  {
+    t = BUMP_DIST * sin(SDL_PI_D * t);
+    set_view(player, to_x + g_step_x[player->bump_facing] * t,
+             to_y + g_step_y[player->bump_facing] * t, player->to_angle);
     return;
   }
   t = t * t * (3 - 2 * t);

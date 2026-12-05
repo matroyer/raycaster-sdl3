@@ -72,23 +72,24 @@ void          render_frame(t_sdl *sdl)
 }
 
 /*
-** Keys for the player actions: the arrows move forward and back and turn,
-** and the keys on each side of the W position strafe (Q and E on QWERTY,
-** A and E on AZERTY: they are read by position). -1 for other keys.
+** Keys for the player actions, the usual dungeon crawler layout: W / S
+** step forward and back, A / D strafe, Q / E turn. They are read by
+** position, so on AZERTY they are Z / S, Q / D and A / E. The arrows also
+** step forward and back and turn. -1 for other keys.
 */
 static int    key_action(SDL_KeyboardEvent *key)
 {
-  if (key->key == SDLK_UP)
+  if (key->scancode == SDL_SCANCODE_W || key->key == SDLK_UP)
     return (ACT_FORWARD);
-  if (key->key == SDLK_DOWN)
+  if (key->scancode == SDL_SCANCODE_S || key->key == SDLK_DOWN)
     return (ACT_BACK);
-  if (key->key == SDLK_LEFT)
+  if (key->scancode == SDL_SCANCODE_Q || key->key == SDLK_LEFT)
     return (ACT_TURN_LEFT);
-  if (key->key == SDLK_RIGHT)
+  if (key->scancode == SDL_SCANCODE_E || key->key == SDLK_RIGHT)
     return (ACT_TURN_RIGHT);
-  if (key->scancode == SDL_SCANCODE_Q)
+  if (key->scancode == SDL_SCANCODE_A)
     return (ACT_STRAFE_LEFT);
-  if (key->scancode == SDL_SCANCODE_E)
+  if (key->scancode == SDL_SCANCODE_D)
     return (ACT_STRAFE_RIGHT);
   return (-1);
 }
@@ -114,7 +115,8 @@ static int    mouse_button_at(t_sdl *sdl, float x, float y)
 
 /*
 ** HUD buttons act like usual buttons: the action runs when the left mouse
-** button is released over the button it was pressed on.
+** button is released over the button it was pressed on, unless the button
+** is disabled (no bump against a wall from a click).
 */
 static void   handle_mouse(t_game *game, SDL_Event *event)
 {
@@ -137,15 +139,17 @@ static void   handle_mouse(t_game *game, SDL_Event *event)
   {
     button = mouse_button_at(sdl, event->button.x, event->button.y);
     sdl->hud_hover = button;
-    if (button >= 0 && button == sdl->hud_pressed)
+    if (button >= 0 && button == sdl->hud_pressed
+        && player_can(&game->player, &game->level, button))
       player_action(&game->player, &game->level, button);
     sdl->hud_pressed = -1;
   }
 }
 
 /*
-** Actions are ignored while the player is moving, so holding a key moves
-** again each time the animation is over and the key repeats.
+** Keys and mouse. During an animation, actions are queued (see player.c),
+** so a held key keeps walking through its repeats. M or Tab opens and
+** closes the full screen map; Escape closes it, or quits when it is closed.
 */
 int           handle_events(t_game *game)
 {
@@ -158,8 +162,16 @@ int           handle_events(t_game *game)
       return (-1);
     if (event.type == SDL_EVENT_KEY_DOWN)
     {
-      if (event.key.key == SDLK_ESCAPE)
+      if (event.key.key == SDLK_ESCAPE && !event.key.repeat
+          && !game->sdl.map_open)
         return (-1);
+      if (event.key.key == SDLK_ESCAPE
+          || event.key.key == SDLK_M || event.key.key == SDLK_TAB)
+      {
+        if (!event.key.repeat)
+          game->sdl.map_open = !game->sdl.map_open && event.key.key != SDLK_ESCAPE;
+        continue;
+      }
       action = key_action(&event.key);
       if (action >= 0)
         player_action(&game->player, &game->level, action);
@@ -180,9 +192,12 @@ void          raycaster(t_game *game)
   done = false;
   while (!done)
   {
-    update_player(&game->player);
+    update_player(&game->player, &game->level);
     render_scene(game);
-    draw_minimap(game);
+    if (game->sdl.map_open)
+      draw_full_map(game);
+    else
+      draw_minimap(game);
     draw_hud(game);
     render_frame(&game->sdl);
     if (handle_events(game) != 0)

@@ -13,12 +13,15 @@ Quick implementation of [Lode's Raycaster Tutorial](https://lodev.org/cgtutor/ra
 
 The player moves on the grid, one cell or one quarter turn at a time. This Raycaster uses the following inputs:
 
-- `Up` Move forward
-- `Down` Move backward
-- `Left` Turn left
-- `Right` Turn right
-- `Q` / `E` Strafe left / right (`A` / `E` on AZERTY: the keys are read by position)
-- `Escape` Close the game
+- `W` / `Up` Move forward
+- `S` / `Down` Move backward
+- `A` / `D` Strafe left / right
+- `Q` / `Left` Turn left
+- `E` / `Right` Turn right
+- `M` / `Tab` Open or close the map
+- `Escape` Close the map, or the game
+
+The letter keys are read by position: on AZERTY they are `Z` / `S`, `Q` / `D` and `A` / `E`. A key pressed during a step is played right after it, so holding a key keeps walking. Walking into a wall bumps against it.
 
 The six buttons at the bottom of the screen move, strafe and turn with a left click.
 

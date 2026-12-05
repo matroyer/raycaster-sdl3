@@ -40,6 +40,10 @@
 #define PLANE_LEN       0.66
 // Duration of the animation of one step or one quarter turn
 #define MOVE_ANIM_NS    200000000
+// A step into a wall bumps: the view moves BUMP_DIST cells towards it and
+// back over BUMP_ANIM_NS
+#define BUMP_ANIM_NS    150000000
+#define BUMP_DIST       0.12
 // The player carries the light: light_factor (color.c) falls off as
 // 1 / (1 + (d / LIGHT_FALLOFF)^2) with the distance d in cells, down to
 // LIGHT_AMBIENT far away. Raise LIGHT_FALLOFF to light further.
@@ -86,6 +90,9 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define MINIMAP_PLAYER    2
 #define MINIMAP_UNEXPLORED 3
 #define NB_MINIMAP_ICONS  4
+// Full screen map (M or Tab): the whole level, centered, at least
+// FULLMAP_MARGIN pixels from the window edges
+#define FULLMAP_MARGIN    32
 
 _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
                && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y,
@@ -159,6 +166,7 @@ typedef struct      s_sdl
   Uint32          *hud_icons;
   int             hud_hover;
   int             hud_pressed;
+  bool            map_open;
 } t_sdl;
 
 // One cell of the level. Textures are indices in the level's texture list:
@@ -187,8 +195,10 @@ typedef struct      s_level
   char            *texture_files[MAX_TEXTURES];
 } t_level;
 
-// The player: its grid state (cell and facing), the animation towards it,
-// and the view drawn this frame (position, direction, camera plane)
+// The player: its grid state (cell and facing), the animation towards it
+// (or the bump against a wall, towards bump_facing), the action queued
+// during the animation (-1 if none), and the view drawn this frame
+// (position, direction, camera plane)
 typedef struct      s_player
 {
   int             cell_x;
@@ -200,6 +210,9 @@ typedef struct      s_player
   double          from_y;
   double          from_angle;
   double          to_angle;
+  bool            bumping;
+  int             bump_facing;
+  int             queued;
   double          pos_x;
   double          pos_y;
   double          dir_x;
@@ -253,8 +266,9 @@ int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_icons(t_sdl *sdl);
 void      render_scene(t_game *game);
 void      draw_minimap(t_game *game);
+void      draw_full_map(t_game *game);
 void      init_player(t_player *player, t_level *level);
-void      update_player(t_player *player);
+void      update_player(t_player *player, t_level *level);
 int       player_can(const t_player *player, const t_level *level, int action);
 void      player_action(t_player *player, t_level *level, int action);
 int       hud_button_at(float x, float y);

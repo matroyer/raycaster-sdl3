@@ -5,24 +5,38 @@
 #include "raycaster.h"
 
 // Half side of the box around the center that holds the player icon at any
-// angle: at least MINIMAP_ICON * sqrt(2) / 2
+// angle, at least MINIMAP_ICON * sqrt(2) / 2: the box draw_player_icon uses
+// on the minimap
 #define PLAYER_BOX      ((MINIMAP_ICON * 3 + 3) / 4)
 
 _Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
                "the rotated player icon does not fit in the minimap");
 
 /*
+** Icon of cell (x, y): cells not explored yet, and everything outside the
+** level, show the unexplored icon, so the level's edge is not given away.
+*/
+static const Uint32 *cell_icon(t_game *game, int x, int y)
+{
+  const t_cell *cell;
+
+  cell = level_cell(&game->level, x, y);
+  if (!cell || !cell->explored)
+    return (game->sdl.minimap_icons[MINIMAP_UNEXPLORED]);
+  if (cell->type == CELL_FLOOR)
+    return (game->sdl.minimap_icons[MINIMAP_FLOOR]);
+  return (game->sdl.minimap_icons[MINIMAP_WALL]);
+}
+
+/*
 ** Color of the map at (map_x, map_y), drawn over the scene pixel behind:
 ** the scene is darkened and the cell's icon is drawn over it, one icon per
 ** cell. Icon rows follow map x and icon columns map y, like the minimap.
-** Cells not explored yet, and everything outside the level, show the
-** unexplored icon, so the level's edge is not given away either.
 */
 static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y,
                                  Uint32 behind)
 {
   const Uint32 *icon;
-  const t_cell *cell;
   int         cell_x;
   int         cell_y;
   int         u;
@@ -30,13 +44,7 @@ static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y,
 
   cell_x = (int)floor(map_x);
   cell_y = (int)floor(map_y);
-  cell = level_cell(&game->level, cell_x, cell_y);
-  if (!cell || !cell->explored)
-    icon = game->sdl.minimap_icons[MINIMAP_UNEXPLORED];
-  else if (cell->type == CELL_FLOOR)
-    icon = game->sdl.minimap_icons[MINIMAP_FLOOR];
-  else
-    icon = game->sdl.minimap_icons[MINIMAP_WALL];
+  icon = cell_icon(game, cell_x, cell_y);
   u = (int)((map_y - cell_y) * MINIMAP_ICON);
   v = (int)((map_x - cell_x) * MINIMAP_ICON);
   if (u >= MINIMAP_ICON)
@@ -47,40 +55,42 @@ static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y,
 }
 
 /*
-** Draws the player icon at the center of the minimap, rotated so that its
-** top points where the player looks. Screen up is -x on the map and screen
+** Draws the player icon, size pixels square, centered on (center_x,
+** center_y) and rotated so that its top points where the player looks; only
+** the pixels inside clip are drawn. Screen up is -x on the map and screen
 ** right is +y, so the facing direction on screen is f = (dir_y, dir_x) and
 ** the player's right is r = (-f_y, f_x), which is the camera plane on screen.
 ** Each pixel is mapped back to the icon: u along r, v along -f.
 ** dir stays a unit vector, since set_view takes it from cos and sin.
 */
-static void   draw_minimap_player(t_sdl *sdl, const t_player *player, int left,
-                                  int top)
+static void   draw_player_icon(t_sdl *sdl, const t_player *player,
+                               double center_x, double center_y, int size,
+                               SDL_Rect clip)
 {
   const Uint32 *icon;
   Uint32      *pixel;
+  double      scale;
   double      f_x;
   double      f_y;
   double      o_x;
   double      o_y;
-  int         center_x;
-  int         center_y;
+  int         box;
   int         u;
   int         v;
 
   icon = sdl->minimap_icons[MINIMAP_PLAYER];
+  scale = (double)MINIMAP_ICON / size;
   f_x = player->dir_y;
   f_y = player->dir_x;
-  center_x = left + MINIMAP_SIZE / 2;
-  center_y = top + MINIMAP_SIZE / 2;
-  for (int py = center_y - PLAYER_BOX; py < center_y + PLAYER_BOX; py++)
-    for (int px = center_x - PLAYER_BOX; px < center_x + PLAYER_BOX; px++)
+  box = (size * 3 + 3) / 4;
+  for (int py = (int)floor(center_y - box); py < (int)ceil(center_y + box); py++)
+    for (int px = (int)floor(center_x - box); px < (int)ceil(center_x + box); px++)
     {
-      if (px < left + MINIMAP_BORDER || px >= left + MINIMAP_SIZE - MINIMAP_BORDER
-          || py < top + MINIMAP_BORDER || py >= top + MINIMAP_SIZE - MINIMAP_BORDER)
+      if (px < clip.x || px >= clip.x + clip.w
+          || py < clip.y || py >= clip.y + clip.h)
         continue;
-      o_x = px + 0.5 - center_x;
-      o_y = py + 0.5 - center_y;
+      o_x = (px + 0.5 - center_x) * scale;
+      o_y = (py + 0.5 - center_y) * scale;
       u = (int)floor(-o_x * f_y + o_y * f_x + MINIMAP_ICON / 2.0);
       v = (int)floor(-(o_x * f_x + o_y * f_y) + MINIMAP_ICON / 2.0);
       if (u < 0 || u >= MINIMAP_ICON || v < 0 || v >= MINIMAP_ICON)
@@ -135,6 +145,56 @@ void          draw_minimap(t_game *game)
       *pixel = minimap_cell_color(game, map_x, map_y, *pixel);
     }
   }
-  draw_minimap_player(sdl, &game->player, left, top);
+  draw_player_icon(sdl, &game->player, left + MINIMAP_SIZE / 2,
+                   top + MINIMAP_SIZE / 2, MINIMAP_ICON,
+                   (SDL_Rect){left + MINIMAP_BORDER, top + MINIMAP_BORDER,
+                              MINIMAP_SIZE - 2 * MINIMAP_BORDER,
+                              MINIMAP_SIZE - 2 * MINIMAP_BORDER});
   draw_minimap_frame(sdl, left, top);
+}
+
+/*
+** Draws the whole level over the darkened scene, centered, with the
+** player at its current (animated) position. Cells are as large as fits
+** within FULLMAP_MARGIN, rounded down to a multiple of MINIMAP_ICON when
+** possible so the icons stay crisp. Unexplored cells keep the fog icon.
+** A level too large for one pixel per cell is cropped to the window.
+*/
+void          draw_full_map(t_game *game)
+{
+  const t_level *level;
+  const Uint32 *icon;
+  Uint32      *row;
+  int         cell;
+  int         left;
+  int         top;
+  int         u;
+  int         v;
+
+  level = &game->level;
+  cell = SDL_min((WIN_X - 2 * FULLMAP_MARGIN) / level->size_y,
+                 (WIN_Y - 2 * FULLMAP_MARGIN) / level->size_x);
+  if (cell >= MINIMAP_ICON)
+    cell -= cell % MINIMAP_ICON;
+  if (cell < 1)
+    cell = 1;
+  left = (WIN_X - cell * level->size_y) / 2;
+  top = (WIN_Y - cell * level->size_x) / 2;
+  for (int i = 0; i < WIN_X * WIN_Y; i++)
+    game->sdl.buffer[i] = shade_pixel(game->sdl.buffer[i], MINIMAP_DIM);
+  for (int j = SDL_max(0, -top); j < SDL_min(cell * level->size_x, WIN_Y - top); j++)
+  {
+    row = game->sdl.buffer + (top + j) * WIN_X + left;
+    v = j % cell * MINIMAP_ICON / cell;
+    for (int i = SDL_max(0, -left); i < SDL_min(cell * level->size_y, WIN_X - left); i++)
+    {
+      icon = cell_icon(game, j / cell, i / cell);
+      u = i % cell * MINIMAP_ICON / cell;
+      row[i] = blend_pixel(row[i], icon[v * MINIMAP_ICON + u]);
+    }
+  }
+  draw_player_icon(&game->sdl, &game->player,
+                   left + game->player.pos_y * cell,
+                   top + game->player.pos_x * cell, cell,
+                   (SDL_Rect){0, 0, WIN_X, WIN_Y});
 }
