@@ -53,6 +53,26 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define FPS_SCALE       2
 #define FPS_MARGIN      8
 
+// Minimap: MINIMAP_SIZE pixels square, MINIMAP_MARGIN pixels from the top
+// right corner, MINIMAP_CELL pixels per map cell, centered on the player.
+// Empty cells show the scene darkened to MINIMAP_DIM / SHADE_ONE.
+#define MINIMAP_SIZE      200
+#define MINIMAP_MARGIN    8
+#define MINIMAP_CELL      12
+#define MINIMAP_BORDER    2
+#define MINIMAP_PLAYER_R  3
+#define MINIMAP_DIR_LEN   1.0
+#define MINIMAP_DIM       (SHADE_ONE / 3)
+#define MINIMAP_FRAME     0xC0C0C0
+#define MINIMAP_OUTSIDE   0x000000
+#define MINIMAP_PLAYER    0xFF3030
+
+_Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
+               && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y,
+               "the minimap does not fit in the window");
+_Static_assert(MINIMAP_PLAYER_R < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
+               "the minimap player marker does not fit in the minimap");
+
 // Shade factors are fixed point: SHADE_ONE is full brightness
 #define SHADE_SHIFT     8
 #define SHADE_ONE       (1 << SHADE_SHIFT)
@@ -105,6 +125,7 @@ int       load_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
+void      draw_minimap(t_sdl *sdl, t_raycaster *rc);
 
 /*
 ** Scales a pixel's channels by factor / SHADE_ONE, so it can only darken:

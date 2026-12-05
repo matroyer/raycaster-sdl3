@@ -357,6 +357,7 @@ void          raycaster(t_sdl *sdl, t_raycaster *rc)
       calc_wall_height(rc);
       draw_vert_line(sdl, rc, x);
     }
+    draw_minimap(sdl, rc);
     render_frame(sdl);
     if (handle_events(rc) != 0)
       done = true;
