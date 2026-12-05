@@ -1,0 +1,396 @@
+/*
+** level.c
+*/
+
+#include <stdarg.h>
+#include "raycaster.h"
+
+/*
+** Level files are text, one directive per line. Empty lines and lines
+** starting with # are skipped, words are separated by spaces or tabs:
+**
+**   texture <name> <png>            a TEX_W x TEX_H image, relative to the
+**                                   executable, used by the tiles below
+**   floor <char> <floor> <ceiling>  a tile to walk on, with the textures of
+**                                   its floor and its ceiling
+**   wall <char> <texture>           a solid tile, the same on every face
+**   wall <char> <n> <e> <s> <w>     a solid tile, one texture per face
+**   start <x> <y> <n|e|s|w>         the player's cell and facing
+**   map                             the grid, on every line that follows
+**
+** Each grid line is a row of the map (map x, going south) and each
+** character a cell (map y, going east), so the file reads like the minimap.
+** Every row has the same length and every character must be a tile.
+** The grid does not need a solid border: rays and steps stop at its edge.
+*/
+
+#define NB_TILE_CHARS   128
+#define MAX_WORDS       8
+
+typedef struct      s_parser
+{
+  t_level         *level;
+  const char      *name;
+  int             line;
+  char            *texture_names[MAX_TEXTURES];
+  t_cell          tiles[NB_TILE_CHARS];
+  bool            defined[NB_TILE_CHARS];
+  bool            has_start;
+} t_parser;
+
+static int    parse_error(t_parser *p, const char *format, ...)
+{
+  va_list     args;
+
+  fprintf(stderr, "%s:%d: ", p->name, p->line);
+  va_start(args, format);
+  vfprintf(stderr, format, args);
+  va_end(args);
+  fprintf(stderr, "\n");
+  return (-1);
+}
+
+/*
+** Index of the texture called name, or -1 after printing an error.
+*/
+static int    find_texture(t_parser *p, const char *name)
+{
+  for (int i = 0; i < p->level->nb_textures; i++)
+    if (SDL_strcmp(p->texture_names[i], name) == 0)
+      return (i);
+  parse_error(p, "unknown texture '%s'", name);
+  return (-1);
+}
+
+static int    parse_texture(t_parser *p, char **words, int nb_words)
+{
+  t_level     *level;
+
+  level = p->level;
+  if (nb_words != 3)
+    return (parse_error(p, "usage: texture <name> <png>"));
+  for (int i = 0; i < level->nb_textures; i++)
+    if (SDL_strcmp(p->texture_names[i], words[1]) == 0)
+      return (parse_error(p, "texture '%s' is already defined", words[1]));
+  if (level->nb_textures == MAX_TEXTURES)
+    return (parse_error(p, "more than %d textures", MAX_TEXTURES));
+  p->texture_names[level->nb_textures] = SDL_strdup(words[1]);
+  level->texture_files[level->nb_textures] = SDL_strdup(words[2]);
+  level->nb_textures++;
+  if (!p->texture_names[level->nb_textures - 1]
+      || !level->texture_files[level->nb_textures - 1])
+    return (parse_error(p, "out of memory"));
+  return (0);
+}
+
+/*
+** Checks that word is a single printable character not used by another
+** tile, and returns it, or -1.
+*/
+static int    tile_char(t_parser *p, const char *word)
+{
+  int         c;
+
+  c = (unsigned char)word[0];
+  if (word[1] != '\0' || c <= ' ' || c >= NB_TILE_CHARS - 1)
+    return (parse_error(p, "a tile must be one printable character, not '%s'",
+                        word));
+  if (p->defined[c])
+    return (parse_error(p, "tile '%c' is already defined", c));
+  return (c);
+}
+
+static int    parse_floor(t_parser *p, char **words, int nb_words)
+{
+  t_cell      cell;
+  int         c;
+
+  if (nb_words != 4)
+    return (parse_error(p, "usage: floor <char> <floor> <ceiling>"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  cell.type = CELL_FLOOR;
+  for (int f = 0; f < NB_FACES; f++)
+    cell.wall_tex[f] = -1;
+  cell.floor_tex = find_texture(p, words[2]);
+  cell.ceiling_tex = find_texture(p, words[3]);
+  cell.explored = false;
+  if (cell.floor_tex < 0 || cell.ceiling_tex < 0)
+    return (-1);
+  p->tiles[c] = cell;
+  p->defined[c] = true;
+  return (0);
+}
+
+static int    parse_wall(t_parser *p, char **words, int nb_words)
+{
+  t_cell      cell;
+  int         c;
+
+  if (nb_words != 3 && nb_words != 2 + NB_FACES)
+    return (parse_error(p, "usage: wall <char> <texture> "
+                        "or wall <char> <n> <e> <s> <w>"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  cell.type = CELL_WALL;
+  for (int f = 0; f < NB_FACES; f++)
+  {
+    cell.wall_tex[f] = find_texture(p, words[nb_words == 3 ? 2 : 2 + f]);
+    if (cell.wall_tex[f] < 0)
+      return (-1);
+  }
+  cell.floor_tex = -1;
+  cell.ceiling_tex = -1;
+  cell.explored = false;
+  p->tiles[c] = cell;
+  p->defined[c] = true;
+  return (0);
+}
+
+/*
+** Parses a non-negative integer that is the whole word, or returns -1.
+*/
+static int    parse_count(const char *word)
+{
+  char        *end;
+  long        value;
+
+  value = SDL_strtol(word, &end, 10);
+  if (end == word || *end != '\0' || value < 0 || value > SDL_MAX_SINT32)
+    return (-1);
+  return ((int)value);
+}
+
+static int    parse_start(t_parser *p, char **words, int nb_words)
+{
+  static const char *facings[4] =
+  {
+    [FACING_S] = "s", [FACING_E] = "e", [FACING_N] = "n", [FACING_W] = "w"
+  };
+  t_level     *level;
+
+  level = p->level;
+  if (nb_words != 4)
+    return (parse_error(p, "usage: start <x> <y> <n|e|s|w>"));
+  level->start_x = parse_count(words[1]);
+  level->start_y = parse_count(words[2]);
+  if (level->start_x < 0 || level->start_y < 0)
+    return (parse_error(p, "the start cell must be two numbers from 0"));
+  level->start_facing = -1;
+  for (int f = 0; f < 4; f++)
+    if (SDL_strcmp(words[3], facings[f]) == 0)
+      level->start_facing = f;
+  if (level->start_facing < 0)
+    return (parse_error(p, "the start facing must be n, e, s or w"));
+  p->has_start = true;
+  return (0);
+}
+
+/*
+** Builds the cells from the grid lines rows[0..nb_rows - 1], whose line
+** numbers start at first_line.
+*/
+static int    parse_grid(t_parser *p, char **rows, int nb_rows, int first_line)
+{
+  t_level     *level;
+  int         c;
+
+  level = p->level;
+  p->line = first_line;
+  if (nb_rows == 0)
+    return (parse_error(p, "the map is empty"));
+  level->size_x = nb_rows;
+  level->size_y = (int)SDL_strlen(rows[0]);
+  level->cells = SDL_calloc((size_t)level->size_x * level->size_y, sizeof(t_cell));
+  if (!level->cells)
+    return (parse_error(p, "out of memory"));
+  for (int x = 0; x < nb_rows; x++)
+  {
+    p->line = first_line + x;
+    if ((int)SDL_strlen(rows[x]) != level->size_y)
+      return (parse_error(p, "map rows must all be %d characters long",
+                          level->size_y));
+    for (int y = 0; y < level->size_y; y++)
+    {
+      c = (unsigned char)rows[x][y];
+      if (c >= NB_TILE_CHARS || !p->defined[c])
+        return (parse_error(p, "'%c' is not a tile", rows[x][y]));
+      level->cells[x * level->size_y + y] = p->tiles[c];
+    }
+  }
+  return (0);
+}
+
+/*
+** Splits line in place into at most MAX_WORDS words.
+*/
+static int    split_words(char *line, char **words)
+{
+  char        *save;
+  char        *word;
+  int         nb_words;
+
+  nb_words = 0;
+  word = SDL_strtok_r(line, " \t", &save);
+  while (word && nb_words < MAX_WORDS)
+  {
+    words[nb_words++] = word;
+    word = SDL_strtok_r(NULL, " \t", &save);
+  }
+  return (word ? MAX_WORDS + 1 : nb_words);
+}
+
+static int    parse_directive(t_parser *p, char **words, int nb_words)
+{
+  if (nb_words > MAX_WORDS)
+    return (parse_error(p, "too many words"));
+  if (SDL_strcmp(words[0], "texture") == 0)
+    return (parse_texture(p, words, nb_words));
+  if (SDL_strcmp(words[0], "floor") == 0)
+    return (parse_floor(p, words, nb_words));
+  if (SDL_strcmp(words[0], "wall") == 0)
+    return (parse_wall(p, words, nb_words));
+  if (SDL_strcmp(words[0], "start") == 0)
+    return (parse_start(p, words, nb_words));
+  return (parse_error(p, "unknown directive '%s'", words[0]));
+}
+
+/*
+** Cuts text into lines in place, without their \r\n, and returns them.
+** Trailing empty lines are dropped.
+*/
+static char   **split_lines(char *text, int *nb_lines)
+{
+  char        **lines;
+  char        *end;
+  char        *next;
+  size_t      len;
+  int         n;
+
+  n = 1;
+  for (char *c = text; *c; c++)
+    n += (*c == '\n');
+  lines = SDL_malloc(n * sizeof(char *));
+  if (!lines)
+    return (NULL);
+  n = 0;
+  while (*text)
+  {
+    lines[n++] = text;
+    end = SDL_strchr(text, '\n');
+    next = end ? end + 1 : text + SDL_strlen(text);
+    if (end)
+      *end = '\0';
+    len = SDL_strlen(text);
+    if (len > 0 && text[len - 1] == '\r')
+      text[len - 1] = '\0';
+    text = next;
+  }
+  while (n > 0 && lines[n - 1][0] == '\0')
+    n--;
+  *nb_lines = n;
+  return (lines);
+}
+
+static int    parse_lines(t_parser *p, char **lines, int nb_lines)
+{
+  t_level     *level;
+  char        *words[MAX_WORDS];
+  int         nb_words;
+
+  level = p->level;
+  for (int i = 0; i < nb_lines; i++)
+  {
+    p->line = i + 1;
+    nb_words = split_words(lines[i], words);
+    if (nb_words == 0 || words[0][0] == '#')
+      continue;
+    if (SDL_strcmp(words[0], "map") == 0 && nb_words == 1)
+    {
+      if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0)
+        return (-1);
+      if (!p->has_start)
+        return (parse_error(p, "no start cell"));
+      if (!level_cell(level, level->start_x, level->start_y)
+          || level_cell(level, level->start_x, level->start_y)->type != CELL_FLOOR)
+        return (parse_error(p, "the start cell (%d, %d) is not a floor of the "
+                            "map", level->start_x, level->start_y));
+      return (0);
+    }
+    if (parse_directive(p, words, nb_words) != 0)
+      return (-1);
+  }
+  return (parse_error(p, "no map"));
+}
+
+/*
+** Fills level from the text of a level file; name is used in the error
+** messages. On error, prints where and why and returns -1; the level must
+** still be freed with free_level.
+*/
+int           parse_level(t_level *level, const char *name, const char *text)
+{
+  t_parser    p;
+  char        *copy;
+  char        **lines;
+  int         nb_lines;
+  int         ret;
+
+  SDL_zero(p);
+  SDL_zerop(level);
+  p.level = level;
+  p.name = name;
+  copy = SDL_strdup(text);
+  lines = copy ? split_lines(copy, &nb_lines) : NULL;
+  if (!lines)
+    ret = parse_error(&p, "out of memory");
+  else
+    ret = parse_lines(&p, lines, nb_lines);
+  for (int i = 0; i < level->nb_textures; i++)
+    SDL_free(p.texture_names[i]);
+  SDL_free(lines);
+  SDL_free(copy);
+  return (ret);
+}
+
+/*
+** Loads the level file, relative to the executable's directory.
+*/
+int           load_level(t_level *level, const char *file)
+{
+  char        *path;
+  char        *text;
+  int         ret;
+
+  SDL_zerop(level);
+  if (SDL_asprintf(&path, "%s%s", get_base_path(), file) < 0)
+  {
+    fprintf(stderr, "Cannot build the path of %s\n", file);
+    return (-1);
+  }
+  text = SDL_LoadFile(path, NULL);
+  if (!text)
+  {
+    fprintf(stderr, "Cannot load %s (%s)\n", path, SDL_GetError());
+    SDL_free(path);
+    return (-1);
+  }
+  ret = parse_level(level, path, text);
+  SDL_free(text);
+  SDL_free(path);
+  return (ret);
+}
+
+void          free_level(t_level *level)
+{
+  SDL_free(level->cells);
+  level->cells = NULL;
+  for (int i = 0; i < level->nb_textures; i++)
+  {
+    SDL_free(level->texture_files[i]);
+    level->texture_files[i] = NULL;
+  }
+  level->nb_textures = 0;
+}

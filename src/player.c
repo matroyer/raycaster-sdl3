@@ -10,7 +10,7 @@
 ** so dir = (cos, sin) and the camera plane, on the player's right, is
 ** PLANE_LEN * (sin, -cos). Turning left adds a quarter turn.
 ** An action moves cell_x, cell_y and facing to the target right away and
-** animates player_pos, player_dir and player_plane towards it over
+** animates pos, dir and plane towards it over
 ** MOVE_ANIM_NS; actions are ignored until the animation ends.
 */
 
@@ -22,102 +22,113 @@ static const int g_step_y[4] = {0, 1, 0, -1};
 ** Facing of the step taken by a move action: forward, back, or to the
 ** left or right of the current facing. -1 for the turn actions.
 */
-static int    step_facing(t_raycaster *rc, int action)
+static int    step_facing(const t_player *player, int action)
 {
   if (action == ACT_FORWARD)
-    return (rc->facing);
+    return (player->facing);
   if (action == ACT_BACK)
-    return ((rc->facing + 2) % 4);
+    return ((player->facing + 2) % 4);
   if (action == ACT_STRAFE_LEFT)
-    return ((rc->facing + 1) % 4);
+    return ((player->facing + 1) % 4);
   if (action == ACT_STRAFE_RIGHT)
-    return ((rc->facing + 3) % 4);
+    return ((player->facing + 3) % 4);
   return (-1);
 }
 
-static void   set_view(t_raycaster *rc, double x, double y, double angle)
+static void   set_view(t_player *player, double x, double y, double angle)
 {
   double      c;
   double      s;
 
   c = cos(angle);
   s = sin(angle);
-  rc->player_pos_x = x;
-  rc->player_pos_y = y;
-  rc->player_dir_x = c;
-  rc->player_dir_y = s;
-  rc->player_plane_x = PLANE_LEN * s;
-  rc->player_plane_y = -PLANE_LEN * c;
+  player->pos_x = x;
+  player->pos_y = y;
+  player->dir_x = c;
+  player->dir_y = s;
+  player->plane_x = PLANE_LEN * s;
+  player->plane_y = -PLANE_LEN * c;
 }
 
 /*
 ** Marks the cells within MINIMAP_REVEAL of the player's cell as explored,
-** a square clipped to the map. Walls do not block it.
+** a square clipped to the level. Walls do not block it.
 */
-static void   reveal_around(t_raycaster *rc)
+static void   reveal_around(const t_player *player, t_level *level)
 {
-  for (int x = rc->cell_x - MINIMAP_REVEAL; x <= rc->cell_x + MINIMAP_REVEAL; x++)
-    for (int y = rc->cell_y - MINIMAP_REVEAL; y <= rc->cell_y + MINIMAP_REVEAL; y++)
-      if (x >= 0 && x < mapWidth && y >= 0 && y < mapHeight)
-        rc->explored[x][y] = true;
-}
+  t_cell      *cell;
 
-void          init_player(t_raycaster *rc)
-{
-  rc->cell_x = INIT_P_CELL_X;
-  rc->cell_y = INIT_P_CELL_Y;
-  rc->facing = INIT_P_FACING;
-  rc->moving = false;
-  rc->anim_start = 0;
-  rc->to_angle = rc->facing * SDL_PI_D / 2;
-  set_view(rc, rc->cell_x + 0.5, rc->cell_y + 0.5, rc->to_angle);
-  SDL_memset(rc->explored, 0, sizeof(rc->explored));
-  reveal_around(rc);
+  for (int x = player->cell_x - MINIMAP_REVEAL; x <= player->cell_x + MINIMAP_REVEAL; x++)
+    for (int y = player->cell_y - MINIMAP_REVEAL; y <= player->cell_y + MINIMAP_REVEAL; y++)
+    {
+      cell = level_cell(level, x, y);
+      if (cell)
+        cell->explored = true;
+    }
 }
 
 /*
-** Turns are always possible. A step is possible if the target cell is
-** empty; the map border is solid, so the target is always inside the map.
-** Checked against the target of the current animation, if any.
+** Puts the player on the level's start cell. The level loader checked that
+** it is a floor inside the level.
 */
-int           player_can(t_raycaster *rc, int action)
+void          init_player(t_player *player, t_level *level)
 {
-  int         f;
-
-  f = step_facing(rc, action);
-  if (f < 0)
-    return (action == ACT_TURN_LEFT || action == ACT_TURN_RIGHT);
-  return (worldMap[rc->cell_x + g_step_x[f]][rc->cell_y + g_step_y[f]] == 0);
+  player->cell_x = level->start_x;
+  player->cell_y = level->start_y;
+  player->facing = level->start_facing;
+  player->moving = false;
+  player->anim_start = 0;
+  player->to_angle = player->facing * SDL_PI_D / 2;
+  set_view(player, player->cell_x + 0.5, player->cell_y + 0.5, player->to_angle);
+  reveal_around(player, level);
 }
 
-void          player_action(t_raycaster *rc, int action)
+/*
+** Turns are always possible. A step is possible if the target cell is a
+** floor inside the level. Checked against the target of the current
+** animation, if any.
+*/
+int           player_can(const t_player *player, const t_level *level, int action)
+{
+  const t_cell *target;
+  int         f;
+
+  f = step_facing(player, action);
+  if (f < 0)
+    return (action == ACT_TURN_LEFT || action == ACT_TURN_RIGHT);
+  target = level_cell(level, player->cell_x + g_step_x[f],
+                      player->cell_y + g_step_y[f]);
+  return (target && target->type == CELL_FLOOR);
+}
+
+void          player_action(t_player *player, t_level *level, int action)
 {
   int         f;
 
-  if (rc->moving || !player_can(rc, action))
+  if (player->moving || !player_can(player, level, action))
     return;
-  rc->from_x = rc->player_pos_x;
-  rc->from_y = rc->player_pos_y;
-  rc->from_angle = rc->to_angle;
-  f = step_facing(rc, action);
+  player->from_x = player->pos_x;
+  player->from_y = player->pos_y;
+  player->from_angle = player->to_angle;
+  f = step_facing(player, action);
   if (f >= 0)
   {
-    rc->cell_x += g_step_x[f];
-    rc->cell_y += g_step_y[f];
-    reveal_around(rc);
+    player->cell_x += g_step_x[f];
+    player->cell_y += g_step_y[f];
+    reveal_around(player, level);
   }
   else if (action == ACT_TURN_LEFT)
   {
-    rc->facing = (rc->facing + 1) % 4;
-    rc->to_angle += SDL_PI_D / 2;
+    player->facing = (player->facing + 1) % 4;
+    player->to_angle += SDL_PI_D / 2;
   }
   else
   {
-    rc->facing = (rc->facing + 3) % 4;
-    rc->to_angle -= SDL_PI_D / 2;
+    player->facing = (player->facing + 3) % 4;
+    player->to_angle -= SDL_PI_D / 2;
   }
-  rc->moving = true;
-  rc->anim_start = SDL_GetTicksNS();
+  player->moving = true;
+  player->anim_start = SDL_GetTicksNS();
 }
 
 /*
@@ -125,26 +136,26 @@ void          player_action(t_raycaster *rc, int action)
 ** smoothstep. At the end the angle is wrapped back to facing * pi / 2 so
 ** it does not grow with every turn.
 */
-void          update_player(t_raycaster *rc)
+void          update_player(t_player *player)
 {
   double      t;
   double      to_x;
   double      to_y;
 
-  if (!rc->moving)
+  if (!player->moving)
     return;
-  to_x = rc->cell_x + 0.5;
-  to_y = rc->cell_y + 0.5;
-  t = (double)(SDL_GetTicksNS() - rc->anim_start) / MOVE_ANIM_NS;
+  to_x = player->cell_x + 0.5;
+  to_y = player->cell_y + 0.5;
+  t = (double)(SDL_GetTicksNS() - player->anim_start) / MOVE_ANIM_NS;
   if (t >= 1)
   {
-    rc->moving = false;
-    rc->to_angle = rc->facing * SDL_PI_D / 2;
-    set_view(rc, to_x, to_y, rc->to_angle);
+    player->moving = false;
+    player->to_angle = player->facing * SDL_PI_D / 2;
+    set_view(player, to_x, to_y, player->to_angle);
     return;
   }
   t = t * t * (3 - 2 * t);
-  set_view(rc, rc->from_x + (to_x - rc->from_x) * t,
-           rc->from_y + (to_y - rc->from_y) * t,
-           rc->from_angle + (rc->to_angle - rc->from_angle) * t);
+  set_view(player, player->from_x + (to_x - player->from_x) * t,
+           player->from_y + (to_y - player->from_y) * t,
+           player->from_angle + (player->to_angle - player->from_angle) * t);
 }

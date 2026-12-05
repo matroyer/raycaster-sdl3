@@ -15,13 +15,14 @@ _Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
 ** Color of the map at (map_x, map_y), drawn over the scene pixel behind:
 ** the scene is darkened and the cell's icon is drawn over it, one icon per
 ** cell. Icon rows follow map x and icon columns map y, like the minimap.
-** Cells not explored yet, and everything outside the map, show the
-** unexplored icon, so the map edge is not given away either.
+** Cells not explored yet, and everything outside the level, show the
+** unexplored icon, so the level's edge is not given away either.
 */
-static Uint32 minimap_cell_color(t_sdl *sdl, t_raycaster *rc, double map_x,
-                                 double map_y, Uint32 behind)
+static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y,
+                                 Uint32 behind)
 {
   const Uint32 *icon;
+  const t_cell *cell;
   int         cell_x;
   int         cell_y;
   int         u;
@@ -29,13 +30,13 @@ static Uint32 minimap_cell_color(t_sdl *sdl, t_raycaster *rc, double map_x,
 
   cell_x = (int)floor(map_x);
   cell_y = (int)floor(map_y);
-  if (cell_x < 0 || cell_x >= mapWidth || cell_y < 0 || cell_y >= mapHeight
-      || !rc->explored[cell_x][cell_y])
-    icon = sdl->minimap_icons[MINIMAP_UNEXPLORED];
-  else if (worldMap[cell_x][cell_y] == 0)
-    icon = sdl->minimap_icons[MINIMAP_FLOOR];
+  cell = level_cell(&game->level, cell_x, cell_y);
+  if (!cell || !cell->explored)
+    icon = game->sdl.minimap_icons[MINIMAP_UNEXPLORED];
+  else if (cell->type == CELL_FLOOR)
+    icon = game->sdl.minimap_icons[MINIMAP_FLOOR];
   else
-    icon = sdl->minimap_icons[MINIMAP_WALL];
+    icon = game->sdl.minimap_icons[MINIMAP_WALL];
   u = (int)((map_y - cell_y) * MINIMAP_ICON);
   v = (int)((map_x - cell_x) * MINIMAP_ICON);
   if (u >= MINIMAP_ICON)
@@ -53,7 +54,8 @@ static Uint32 minimap_cell_color(t_sdl *sdl, t_raycaster *rc, double map_x,
 ** Each pixel is mapped back to the icon: u along r, v along -f.
 ** dir stays a unit vector, since set_view takes it from cos and sin.
 */
-static void   draw_minimap_player(t_sdl *sdl, t_raycaster *rc, int left, int top)
+static void   draw_minimap_player(t_sdl *sdl, const t_player *player, int left,
+                                  int top)
 {
   const Uint32 *icon;
   Uint32      *pixel;
@@ -67,8 +69,8 @@ static void   draw_minimap_player(t_sdl *sdl, t_raycaster *rc, int left, int top
   int         v;
 
   icon = sdl->minimap_icons[MINIMAP_PLAYER];
-  f_x = rc->player_dir_y;
-  f_y = rc->player_dir_x;
+  f_x = player->dir_y;
+  f_y = player->dir_x;
   center_x = left + MINIMAP_SIZE / 2;
   center_y = top + MINIMAP_SIZE / 2;
   for (int py = center_y - PLAYER_BOX; py < center_y + PLAYER_BOX; py++)
@@ -108,29 +110,31 @@ static void   draw_minimap_frame(t_sdl *sdl, int left, int top)
 ** Draws a MINIMAP_SIZE square minimap in the top right corner, centered on
 ** the player, with north (-x) up: it scrolls under the player without
 ** rotating. Each pixel is sampled at its center, MINIMAP_CELL pixels per
-** map cell, so the minimap rows and columns follow the layout of map.c.
+** map cell, so the minimap rows and columns follow the lines and characters of the level file.
 ** The frame is drawn last, so the map is only drawn inside MINIMAP_BORDER.
 */
-void          draw_minimap(t_sdl *sdl, t_raycaster *rc)
+void          draw_minimap(t_game *game)
 {
+  t_sdl       *sdl;
   Uint32      *pixel;
   int         left;
   int         top;
   double      map_x;
   double      map_y;
 
+  sdl = &game->sdl;
   left = WIN_X - MINIMAP_MARGIN - MINIMAP_SIZE;
   top = MINIMAP_MARGIN;
   for (int j = MINIMAP_BORDER; j < MINIMAP_SIZE - MINIMAP_BORDER; j++)
   {
-    map_x = rc->player_pos_x + (j + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
+    map_x = game->player.pos_x + (j + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
     for (int i = MINIMAP_BORDER; i < MINIMAP_SIZE - MINIMAP_BORDER; i++)
     {
       pixel = sdl->buffer + (top + j) * WIN_X + left + i;
-      map_y = rc->player_pos_y + (i + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
-      *pixel = minimap_cell_color(sdl, rc, map_x, map_y, *pixel);
+      map_y = game->player.pos_y + (i + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
+      *pixel = minimap_cell_color(game, map_x, map_y, *pixel);
     }
   }
-  draw_minimap_player(sdl, rc, left, top);
+  draw_minimap_player(sdl, &game->player, left, top);
   draw_minimap_frame(sdl, left, top);
 }

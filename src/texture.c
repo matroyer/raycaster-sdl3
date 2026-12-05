@@ -5,23 +5,6 @@
 #include "raycaster.h"
 
 /*
-** Texture used for each map value: index N is drawn for walls equal to N.
-** Index 0 is empty space and has no texture.
-** FLOOR_TEX and CEILING_TEX hold the floor and the ceiling.
-*/
-static const char *g_texture_files[NB_TEX] =
-{
-  [0] = NULL,
-  [1] = "pics/concrete_wall.png",
-  [2] = "pics/bricks_orange.png",
-  [3] = "pics/dirt.png",
-  [4] = "pics/stones.png",
-  [5] = "pics/grass.png",
-  [FLOOR_TEX] = "pics/cobblestones.png",
-  [CEILING_TEX] = "pics/wood.png"
-};
-
-/*
 ** Minimap icons, MINIMAP_ICON x MINIMAP_ICON, kept with their alpha channel.
 */
 static const char *g_minimap_files[NB_MINIMAP_ICONS] =
@@ -146,12 +129,13 @@ static SDL_Surface *open_png(const char *base_path, const char *file,
 }
 
 /*
-** Loads a PNG into a mip chain. Wall textures are stored transposed
-** (column-major, pixel (x, y) at x * TEX_H + y) because they are drawn as
-** vertical strips; floor and ceiling textures stay row-major.
+** Loads a PNG into both layouts of a texture: tex->wall transposed
+** (column-major, pixel (x, y) at x * TEX_H + y) for walls, drawn as vertical
+** strips, and tex->flat row-major for floors and ceilings, each with its mip
+** chain.
 */
 static int    load_texture(const char *base_path, const char *file,
-                           bool transpose, Uint32 **mip)
+                           t_texture *tex)
 {
   SDL_Surface *surface;
   const Uint32 *row;
@@ -159,8 +143,9 @@ static int    load_texture(const char *base_path, const char *file,
   surface = open_png(base_path, file, PIXEL_FORMAT, TEX_W, TEX_H);
   if (!surface)
     return (-1);
-  if (alloc_mipmaps(mip) != 0)
+  if (alloc_mipmaps(tex->wall) != 0 || alloc_mipmaps(tex->flat) != 0)
   {
+    fprintf(stderr, "Texture allocation failed for %s\n", file);
     SDL_DestroySurface(surface);
     return (-1);
   }
@@ -168,20 +153,22 @@ static int    load_texture(const char *base_path, const char *file,
   {
     row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
     for (int x = 0; x < TEX_W; x++)
-      mip[0][transpose ? x * TEX_H + y : y * TEX_W + x] = row[x];
+    {
+      tex->wall[0][x * TEX_H + y] = row[x];
+      tex->flat[0][y * TEX_W + x] = row[x];
+    }
   }
-  if (transpose)
-    build_mipmaps(mip, TEX_H, TEX_W);
-  else
-    build_mipmaps(mip, TEX_W, TEX_H);
+  build_mipmaps(tex->wall, TEX_H, TEX_W);
+  build_mipmaps(tex->flat, TEX_W, TEX_H);
   SDL_DestroySurface(surface);
   return (0);
 }
 
 /*
-** Directory of the executable, which the image paths are relative to.
+** Directory of the executable, which the level and image paths are
+** relative to.
 */
-static const char *get_base_path(void)
+const char    *get_base_path(void)
 {
   const char  *base_path;
 
@@ -189,37 +176,25 @@ static const char *get_base_path(void)
   return (base_path ? base_path : "");
 }
 
-static int    check_map(void)
-{
-  for (int x = 0; x < mapWidth; x++)
-    for (int y = 0; y < mapHeight; y++)
-      if (worldMap[x][y] < 0 || worldMap[x][y] > NB_WALL_TEX)
-      {
-        fprintf(stderr, "Map value %d at [%d][%d] has no texture\n",
-                worldMap[x][y], x, y);
-        return (-1);
-      }
-  return (0);
-}
-
-int           load_textures(t_sdl *sdl)
+/*
+** Loads every texture the level declares into sdl->textures, in the same
+** order, so the cells' texture indices point into it.
+*/
+int           load_textures(t_sdl *sdl, const t_level *level)
 {
   const char  *base_path;
 
-  if (check_map() != 0)
-    return (-1);
   base_path = get_base_path();
-  for (int i = 1; i < NB_TEX; i++)
+  sdl->textures = SDL_calloc(level->nb_textures, sizeof(t_texture));
+  if (!sdl->textures)
   {
-    if (!g_texture_files[i])
-    {
-      fprintf(stderr, "Texture %d has no file\n", i);
-      return (-1);
-    }
-    if (load_texture(base_path, g_texture_files[i], i <= NB_WALL_TEX,
-                     sdl->textures[i]) != 0)
-      return (-1);
+    fprintf(stderr, "Texture allocation failed\n");
+    return (-1);
   }
+  sdl->nb_textures = level->nb_textures;
+  for (int i = 0; i < level->nb_textures; i++)
+    if (load_texture(base_path, level->texture_files[i], &sdl->textures[i]) != 0)
+      return (-1);
   return (0);
 }
 
@@ -325,10 +300,12 @@ void          free_textures(t_sdl *sdl)
   sdl->minimap_frame = NULL;
   SDL_free(sdl->hud_icons);
   sdl->hud_icons = NULL;
-  for (int i = 0; i < NB_TEX; i++)
+  for (int i = 0; i < sdl->nb_textures; i++)
   {
-    SDL_free(sdl->textures[i][0]);
-    for (int l = 0; l < MIP_LEVELS; l++)
-      sdl->textures[i][l] = NULL;
+    SDL_free(sdl->textures[i].wall[0]);
+    SDL_free(sdl->textures[i].flat[0]);
   }
+  SDL_free(sdl->textures);
+  sdl->textures = NULL;
+  sdl->nb_textures = 0;
 }

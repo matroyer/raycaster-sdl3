@@ -9,7 +9,8 @@ SRC		=	./src/main.c	\
 			./src/minimap.c	\
 			./src/player.c	\
 			./src/hud.c		\
-			./src/map.c
+			./src/level.c	\
+			./src/render.c
 
 NAME	=	raycaster
 

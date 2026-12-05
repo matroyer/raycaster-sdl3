@@ -10,21 +10,33 @@
 #include <stdio.h>
 #include <math.h>
 
-// Map
-#define mapWidth 24
-#define mapHeight 24
-
-extern int worldMap[mapWidth][mapHeight];
-
-// Initial values
+// Window
 #define WIN_X           1280
 #define WIN_Y           720
+
+// Level loaded at start, relative to the executable (format in level.c)
+#define LEVEL_FILE      "levels/level1.txt"
+// Most textures a level can declare
+#define MAX_TEXTURES    32
+// Cell types
+#define CELL_FLOOR      0
+#define CELL_WALL       1
+// Wall faces, named after the direction they look towards. The map's x
+// axis runs south (down the level file and the minimap), its y axis east.
+#define FACE_N          0
+#define FACE_E          1
+#define FACE_S          2
+#define FACE_W          3
+#define NB_FACES        4
+
 // The player moves on the grid: it stands at the center of a cell and faces
 // one of the 4 directions, facing f looking along angle f * pi / 2 (see
-// player.c). Facing 2 looks towards -x. PLANE_LEN sets the field of view.
-#define INIT_P_CELL_X   22
-#define INIT_P_CELL_Y   12
-#define INIT_P_FACING   2
+// player.c): 0 is south (+x), 1 east (+y), 2 north (-x), 3 west (-y).
+// PLANE_LEN sets the field of view.
+#define FACING_S        0
+#define FACING_E        1
+#define FACING_N        2
+#define FACING_W        3
 #define PLANE_LEN       0.66
 // Duration of the animation of one step or one quarter turn
 #define MOVE_ANIM_NS    200000000
@@ -35,13 +47,9 @@ extern int worldMap[mapWidth][mapHeight];
 #define LIGHT_AMBIENT   0.06
 #define MIN_WALL_DIST   0.0001
 
-// Textures (one per nonzero map value, plus floor and ceiling, see texture.c)
+// Textures, declared by the level (see texture.c)
 #define TEX_W           256
 #define TEX_H           256
-#define NB_WALL_TEX     5
-#define FLOOR_TEX       (NB_WALL_TEX + 1)
-#define CEILING_TEX     (NB_WALL_TEX + 2)
-#define NB_TEX          (NB_WALL_TEX + 3)
 #define PIXEL_FORMAT    SDL_PIXELFORMAT_XRGB8888
 // Mipmap levels per texture: level N is (TEX_W >> N) x (TEX_H >> N)
 #define MIP_LEVELS      9
@@ -124,13 +132,25 @@ _Static_assert(HUD_W <= WIN_X && HUD_H + HUD_MARGIN <= WIN_Y,
 _Static_assert(SHADE_SHIFT <= 8, "SHADE_ONE must be at most 256 for shade_pixel");
 
 // Structures
+
+// A texture with its mip chain in both layouts: wall[l] is column-major
+// (x * h + y), as walls are drawn as vertical strips, and flat[l] is
+// row-major, for floors and ceilings. Level l is (TEX_W >> l) x (TEX_H >> l)
+// and each chain is one allocation, owned by [0].
+typedef struct      s_texture
+{
+  Uint32          *wall[MIP_LEVELS];
+  Uint32          *flat[MIP_LEVELS];
+} t_texture;
+
 typedef struct      s_sdl
 {
   SDL_Window      *window;
   SDL_Renderer    *renderer;
   SDL_Texture     *screen;
   Uint32          *buffer;
-  Uint32          *textures[NB_TEX][MIP_LEVELS];
+  t_texture       *textures;
+  int             nb_textures;
   Uint64          fps_time;
   int             fps_frames;
   double          fps;
@@ -141,7 +161,35 @@ typedef struct      s_sdl
   int             hud_pressed;
 } t_sdl;
 
-typedef struct      s_raycaster
+// One cell of the level. Textures are indices in the level's texture list:
+// a wall has one per face, a floor cell its floor and ceiling (-1 where
+// unused).
+typedef struct      s_cell
+{
+  int             type;
+  int             wall_tex[NB_FACES];
+  int             floor_tex;
+  int             ceiling_tex;
+  bool            explored;
+} t_cell;
+
+// The level: size_x rows (map x, lines of the level file) by size_y columns
+// (map y), cell (x, y) at cells[x * size_y + y], and the PNG of each texture.
+typedef struct      s_level
+{
+  int             size_x;
+  int             size_y;
+  t_cell          *cells;
+  int             start_x;
+  int             start_y;
+  int             start_facing;
+  int             nb_textures;
+  char            *texture_files[MAX_TEXTURES];
+} t_level;
+
+// The player: its grid state (cell and facing), the animation towards it,
+// and the view drawn this frame (position, direction, camera plane)
+typedef struct      s_player
 {
   int             cell_x;
   int             cell_y;
@@ -152,15 +200,20 @@ typedef struct      s_raycaster
   double          from_y;
   double          from_angle;
   double          to_angle;
-  bool            explored[mapWidth][mapHeight];
-  double          player_pos_x;
-  double          player_pos_y;
-  double          player_dir_x;
-  double          player_dir_y;
-  double          player_plane_x;
-  double          player_plane_y;
-  double          ray_dir_x;
-  double          ray_dir_y;
+  double          pos_x;
+  double          pos_y;
+  double          dir_x;
+  double          dir_y;
+  double          plane_x;
+  double          plane_y;
+} t_player;
+
+// One ray of the wall pass, cast for each screen column (see render.c).
+// hit is false when the ray left the level without meeting a wall.
+typedef struct      s_ray
+{
+  double          dir_x;
+  double          dir_y;
   int             map_x;
   int             map_y;
   double          side_dist_x;
@@ -170,28 +223,52 @@ typedef struct      s_raycaster
   int             step_x;
   int             step_y;
   int             side;
+  bool            hit;
+  int             tex;
   int             line_height;
   int             draw_start;
   int             draw_end;
   double          perp_wall_dist;
-} t_raycaster;
+} t_ray;
+
+typedef struct      s_game
+{
+  t_sdl           sdl;
+  t_level         level;
+  t_player        player;
+} t_game;
 
 // Proto
+const char *get_base_path(void);
+int       load_level(t_level *level, const char *file);
+int       parse_level(t_level *level, const char *name, const char *text);
+void      free_level(t_level *level);
 Uint32    light_factor(double distance);
 int       mip_level(double foot_u, double foot_v);
-int       load_textures(t_sdl *sdl);
+int       load_textures(t_sdl *sdl, const t_level *level);
 void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_icons(t_sdl *sdl);
-void      draw_minimap(t_sdl *sdl, t_raycaster *rc);
-void      init_player(t_raycaster *rc);
-void      update_player(t_raycaster *rc);
-int       player_can(t_raycaster *rc, int action);
-void      player_action(t_raycaster *rc, int action);
+void      render_scene(t_game *game);
+void      draw_minimap(t_game *game);
+void      init_player(t_player *player, t_level *level);
+void      update_player(t_player *player);
+int       player_can(const t_player *player, const t_level *level, int action);
+void      player_action(t_player *player, t_level *level, int action);
 int       hud_button_at(float x, float y);
-void      draw_hud(t_sdl *sdl, t_raycaster *rc);
+void      draw_hud(t_game *game);
+
+/*
+** Cell (x, y) of the level, or NULL outside it.
+*/
+static inline t_cell *level_cell(const t_level *level, int x, int y)
+{
+  if (x < 0 || y < 0 || x >= level->size_x || y >= level->size_y)
+    return (NULL);
+  return (&level->cells[x * level->size_y + y]);
+}
 
 /*
 ** Scales a pixel's channels by factor / SHADE_ONE, so it can only darken:

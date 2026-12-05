@@ -34,9 +34,12 @@ int           hud_button_at(float x, float y)
 ** where the player is going, pressed while the mouse button is held on it
 ** and the cursor is still over it, hovered when the cursor is over it.
 */
-static int    button_state(t_sdl *sdl, t_raycaster *rc, int button)
+static int    button_state(t_game *game, int button)
 {
-  if (!player_can(rc, button))
+  t_sdl       *sdl;
+
+  sdl = &game->sdl;
+  if (!player_can(&game->player, &game->level, button))
     return (HUD_DISABLED);
   if (sdl->hud_hover == button && sdl->hud_pressed == button)
     return (HUD_PRESSED);
@@ -49,17 +52,19 @@ static int    button_state(t_sdl *sdl, t_raycaster *rc, int button)
 ** Draws the buttons into the screen buffer, alpha-blended over the scene.
 ** Icons are stored as NB_ACTIONS x NB_HUD_STATES row-major ARGB8888 images.
 */
-void          draw_hud(t_sdl *sdl, t_raycaster *rc)
+void          draw_hud(t_game *game)
 {
+  t_sdl       *sdl;
   const Uint32 *icon;
   Uint32      *row;
   int         left;
   int         top;
 
+  sdl = &game->sdl;
   for (int b = 0; b < NB_ACTIONS; b++)
   {
     icon = sdl->hud_icons
-      + (size_t)(b * NB_HUD_STATES + button_state(sdl, rc, b)) * HUD_ICON * HUD_ICON;
+      + (size_t)(b * NB_HUD_STATES + button_state(game, b)) * HUD_ICON * HUD_ICON;
     left = HUD_LEFT + (b % HUD_COLS) * (HUD_ICON + HUD_GAP);
     top = HUD_TOP + (b / HUD_COLS) * (HUD_ICON + HUD_GAP);
     for (int y = 0; y < HUD_ICON; y++)
