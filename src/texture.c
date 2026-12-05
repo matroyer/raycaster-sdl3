@@ -32,6 +32,28 @@ static const char *g_minimap_files[NB_MINIMAP_ICONS] =
 };
 
 /*
+** HUD button icons: pics/hud/<button><state>.png, one per ACT_* action and
+** HUD_* state.
+*/
+static const char *g_hud_buttons[NB_ACTIONS] =
+{
+  [ACT_TURN_LEFT] = "turn_left",
+  [ACT_FORWARD] = "move_forward",
+  [ACT_TURN_RIGHT] = "turn_right",
+  [ACT_STRAFE_LEFT] = "strafe_left",
+  [ACT_BACK] = "move_back",
+  [ACT_STRAFE_RIGHT] = "strafe_right"
+};
+
+static const char *g_hud_states[NB_HUD_STATES] =
+{
+  [HUD_NORMAL] = "",
+  [HUD_HOVER] = "_hover",
+  [HUD_PRESSED] = "_pressed",
+  [HUD_DISABLED] = "_disabled"
+};
+
+/*
 ** Fills levels 1+ of a mip chain from level 0 by averaging 2x2 blocks.
 ** w and h are the level 0 dimensions in memory order (w is the contiguous one).
 ** Each channel sum of 4 pixels fits in 10 bits, so red and blue are summed
@@ -155,6 +177,17 @@ static int    load_texture(const char *base_path, const char *file,
   return (0);
 }
 
+/*
+** Directory of the executable, which the image paths are relative to.
+*/
+static const char *get_base_path(void)
+{
+  const char  *base_path;
+
+  base_path = SDL_GetBasePath();
+  return (base_path ? base_path : "");
+}
+
 static int    check_map(void)
 {
   for (int x = 0; x < mapWidth; x++)
@@ -174,9 +207,7 @@ int           load_textures(t_sdl *sdl)
 
   if (check_map() != 0)
     return (-1);
-  base_path = SDL_GetBasePath();
-  if (!base_path)
-    base_path = "";
+  base_path = get_base_path();
   for (int i = 1; i < NB_TEX; i++)
   {
     if (!g_texture_files[i])
@@ -192,17 +223,35 @@ int           load_textures(t_sdl *sdl)
 }
 
 /*
-** Loads the minimap icons as row-major ARGB8888 into sdl->minimap_icons.
+** Loads a size x size PNG as row-major ARGB8888 (alpha kept) into dst.
+*/
+static int    load_icon(const char *base_path, const char *file, int size,
+                        Uint32 *dst)
+{
+  SDL_Surface *surface;
+  const Uint32 *row;
+
+  surface = open_png(base_path, file, SDL_PIXELFORMAT_ARGB8888, size, size);
+  if (!surface)
+    return (-1);
+  for (int y = 0; y < size; y++)
+  {
+    row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+    for (int x = 0; x < size; x++)
+      dst[y * size + x] = row[x];
+  }
+  SDL_DestroySurface(surface);
+  return (0);
+}
+
+/*
+** Loads the minimap icons into sdl->minimap_icons.
 */
 int           load_minimap_icons(t_sdl *sdl)
 {
   const char  *base_path;
-  SDL_Surface *surface;
-  const Uint32 *row;
 
-  base_path = SDL_GetBasePath();
-  if (!base_path)
-    base_path = "";
+  base_path = get_base_path();
   for (int i = 0; i < NB_MINIMAP_ICONS; i++)
   {
     if (!g_minimap_files[i])
@@ -210,23 +259,60 @@ int           load_minimap_icons(t_sdl *sdl)
       fprintf(stderr, "Minimap icon %d has no file\n", i);
       return (-1);
     }
-    surface = open_png(base_path, g_minimap_files[i], SDL_PIXELFORMAT_ARGB8888,
-                       MINIMAP_ICON, MINIMAP_ICON);
-    if (!surface)
+    if (load_icon(base_path, g_minimap_files[i], MINIMAP_ICON,
+                  sdl->minimap_icons[i]) != 0)
       return (-1);
-    for (int y = 0; y < MINIMAP_ICON; y++)
-    {
-      row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
-      for (int x = 0; x < MINIMAP_ICON; x++)
-        sdl->minimap_icons[i][y * MINIMAP_ICON + x] = row[x];
-    }
-    SDL_DestroySurface(surface);
   }
+  return (0);
+}
+
+/*
+** Loads every state of every HUD button, pics/hud/<button><state>.png, into
+** one allocation: icon (button, state) starts at
+** (button * NB_HUD_STATES + state) * HUD_ICON * HUD_ICON.
+*/
+int           load_hud_icons(t_sdl *sdl)
+{
+  const char  *base_path;
+  char        *file;
+  int         ret;
+  size_t      index;
+
+  base_path = get_base_path();
+  sdl->hud_icons = SDL_malloc((size_t)NB_ACTIONS * NB_HUD_STATES
+                              * HUD_ICON * HUD_ICON * sizeof(Uint32));
+  if (!sdl->hud_icons)
+  {
+    fprintf(stderr, "HUD icons allocation failed\n");
+    return (-1);
+  }
+  for (int b = 0; b < NB_ACTIONS; b++)
+    for (int st = 0; st < NB_HUD_STATES; st++)
+    {
+      if (!g_hud_buttons[b] || !g_hud_states[st])
+      {
+        fprintf(stderr, "HUD icon %d/%d has no file\n", b, st);
+        return (-1);
+      }
+      if (SDL_asprintf(&file, "pics/hud/%s%s.png", g_hud_buttons[b],
+                       g_hud_states[st]) < 0)
+      {
+        fprintf(stderr, "HUD icon path allocation failed\n");
+        return (-1);
+      }
+      index = (size_t)(b * NB_HUD_STATES + st) * HUD_ICON * HUD_ICON;
+      ret = load_icon(base_path, file, HUD_ICON, sdl->hud_icons + index);
+      SDL_free(file);
+      if (ret != 0)
+        return (-1);
+    }
   return (0);
 }
 
 void          free_textures(t_sdl *sdl)
 {
+  SDL_free(sdl->hud_icons);
+  sdl->hud_icons = NULL;
   for (int i = 0; i < NB_TEX; i++)
   {
     SDL_free(sdl->textures[i][0]);

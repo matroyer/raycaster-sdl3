@@ -13,15 +13,13 @@ int           init(t_sdl *sdl, t_raycaster *rc)
   sdl->fps_time = 0;
   sdl->fps_frames = 0;
   sdl->fps = 0;
+  sdl->hud_icons = NULL;
+  sdl->hud_hover = -1;
+  sdl->hud_pressed = -1;
   for (int i = 0; i < NB_TEX; i++)
     for (int l = 0; l < MIP_LEVELS; l++)
       sdl->textures[i][l] = NULL;
-  rc->player_pos_x = INIT_P_POS_X;
-  rc->player_pos_y = INIT_P_POS_Y;
-  rc->player_dir_x = INIT_P_DIR_X;
-  rc->player_dir_y = INIT_P_DIR_Y;
-  rc->player_plane_x = INIT_P_PLANE_X;
-  rc->player_plane_y = INIT_P_PLANE_Y;
+  init_player(rc);
   if (!SDL_Init(SDL_INIT_VIDEO))
   {
     fprintf(stderr,"SDL initialization failed (%s)\n",SDL_GetError());
@@ -46,7 +44,8 @@ int           init(t_sdl *sdl, t_raycaster *rc)
     fprintf(stderr,"Screen buffer allocation failed\n");
     return (-1);
   }
-  if (load_textures(sdl) != 0 || load_minimap_icons(sdl) != 0)
+  if (load_textures(sdl) != 0 || load_minimap_icons(sdl) != 0
+      || load_hud_icons(sdl) != 0)
     return (-1);
   return (0);
 }
@@ -287,39 +286,84 @@ void          render_frame(t_sdl *sdl)
   SDL_RenderPresent(sdl->renderer);
 }
 
-void          try_move(t_raycaster *rc, double dx, double dy)
+/*
+** Keys for the player actions: the arrows move forward and back and turn,
+** and the keys on each side of the forward key strafe (Q and E on QWERTY,
+** A and E on AZERTY: they are read by position). -1 for other keys.
+*/
+static int    key_action(SDL_KeyboardEvent *key)
 {
-  double      margin_x;
-  double      margin_y;
-
-  margin_x = (dx > 0) ? PLAYER_MARGIN : -PLAYER_MARGIN;
-  margin_y = (dy > 0) ? PLAYER_MARGIN : -PLAYER_MARGIN;
-  if (worldMap[(int)(rc->player_pos_x + dx + margin_x)][(int)(rc->player_pos_y)] == 0)
-    rc->player_pos_x += dx;
-  if (worldMap[(int)(rc->player_pos_x)][(int)(rc->player_pos_y + dy + margin_y)] == 0)
-    rc->player_pos_y += dy;
+  if (key->key == SDLK_UP)
+    return (ACT_FORWARD);
+  if (key->key == SDLK_DOWN)
+    return (ACT_BACK);
+  if (key->key == SDLK_LEFT)
+    return (ACT_TURN_LEFT);
+  if (key->key == SDLK_RIGHT)
+    return (ACT_TURN_RIGHT);
+  if (key->scancode == SDL_SCANCODE_Q)
+    return (ACT_STRAFE_LEFT);
+  if (key->scancode == SDL_SCANCODE_E)
+    return (ACT_STRAFE_RIGHT);
+  return (-1);
 }
 
-void          rotate(t_raycaster *rc, double angle)
+/*
+** HUD button under the mouse position (x, y), in window coordinates. The
+** buffer is stretched over the whole window, so the position is scaled to
+** buffer pixels in case the window is not WIN_X x WIN_Y (a window manager
+** may resize it).
+*/
+static int    mouse_button_at(t_sdl *sdl, float x, float y)
 {
-  double      c;
-  double      s;
-  double      old_dir_x;
-  double      old_plane_x;
+  int         w;
+  int         h;
 
-  c = cos(angle);
-  s = sin(angle);
-  old_dir_x = rc->player_dir_x;
-  rc->player_dir_x = rc->player_dir_x * c - rc->player_dir_y * s;
-  rc->player_dir_y = old_dir_x * s + rc->player_dir_y * c;
-  old_plane_x = rc->player_plane_x;
-  rc->player_plane_x = rc->player_plane_x * c - rc->player_plane_y * s;
-  rc->player_plane_y = old_plane_x * s + rc->player_plane_y * c;
+  if (SDL_GetWindowSize(sdl->window, &w, &h) && w > 0 && h > 0)
+  {
+    x = x * WIN_X / w;
+    y = y * WIN_Y / h;
+  }
+  return (hud_button_at(x, y));
 }
 
-int           handle_events(t_raycaster *rc)
+/*
+** HUD buttons act like usual buttons: the action runs when the left mouse
+** button is released over the button it was pressed on.
+*/
+static void   handle_mouse(t_sdl *sdl, t_raycaster *rc, SDL_Event *event)
+{
+  int         button;
+
+  if (event->type == SDL_EVENT_MOUSE_MOTION)
+    sdl->hud_hover = mouse_button_at(sdl, event->motion.x, event->motion.y);
+  else if (event->type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
+    sdl->hud_hover = -1;
+  else if (event->button.button != SDL_BUTTON_LEFT)
+    return;
+  else if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+  {
+    sdl->hud_pressed = mouse_button_at(sdl, event->button.x, event->button.y);
+    sdl->hud_hover = sdl->hud_pressed;
+  }
+  else if (event->type == SDL_EVENT_MOUSE_BUTTON_UP)
+  {
+    button = mouse_button_at(sdl, event->button.x, event->button.y);
+    sdl->hud_hover = button;
+    if (button >= 0 && button == sdl->hud_pressed)
+      player_action(rc, button);
+    sdl->hud_pressed = -1;
+  }
+}
+
+/*
+** Actions are ignored while the player is moving, so holding a key moves
+** again each time the animation is over and the key repeats.
+*/
+int           handle_events(t_sdl *sdl, t_raycaster *rc)
 {
   SDL_Event   event;
+  int         action;
 
   while (SDL_PollEvent(&event))
   {
@@ -329,15 +373,15 @@ int           handle_events(t_raycaster *rc)
     {
       if (event.key.key == SDLK_ESCAPE)
         return (-1);
-      if (event.key.key == SDLK_UP)
-        try_move(rc, rc->player_dir_x * MV_SPEED, rc->player_dir_y * MV_SPEED);
-      else if (event.key.key == SDLK_DOWN)
-        try_move(rc, -rc->player_dir_x * MV_SPEED, -rc->player_dir_y * MV_SPEED);
-      else if (event.key.key == SDLK_RIGHT)
-        rotate(rc, -ROT_SPEED);
-      else if (event.key.key == SDLK_LEFT)
-        rotate(rc, ROT_SPEED);
+      action = key_action(&event.key);
+      if (action >= 0)
+        player_action(rc, action);
     }
+    else if (event.type == SDL_EVENT_MOUSE_MOTION
+             || event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE
+             || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+             || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
+      handle_mouse(sdl, rc, &event);
   }
   return (0);
 }
@@ -349,6 +393,7 @@ void          raycaster(t_sdl *sdl, t_raycaster *rc)
   done = false;
   while(!done)
   {
+    update_player(rc);
     draw_floor_ceiling(sdl, rc);
     for(int x = 0; x < WIN_X; x++)
     {
@@ -358,8 +403,9 @@ void          raycaster(t_sdl *sdl, t_raycaster *rc)
       draw_vert_line(sdl, rc, x);
     }
     draw_minimap(sdl, rc);
+    draw_hud(sdl, rc);
     render_frame(sdl);
-    if (handle_events(rc) != 0)
+    if (handle_events(sdl, rc) != 0)
       done = true;
   }
 }

@@ -12,24 +12,6 @@ _Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
                "the rotated player icon does not fit in the minimap");
 
 /*
-** Draws the ARGB8888 pixel src over the XRGB8888 pixel dst. The alpha is
-** mapped from 0..255 to 0..256, so that 255 copies src exactly. Red and blue
-** are blended with a single multiply, as in shade_pixel.
-*/
-static inline Uint32 blend(Uint32 dst, Uint32 src)
-{
-  Uint32      a;
-  Uint32      rb;
-  Uint32      g;
-
-  a = src >> 24;
-  a += a >> 7;
-  rb = (((src & 0xFF00FF) * a + (dst & 0xFF00FF) * (256 - a)) >> 8) & 0xFF00FF;
-  g = (((src & 0x00FF00) * a + (dst & 0x00FF00) * (256 - a)) >> 8) & 0x00FF00;
-  return (rb | g);
-}
-
-/*
 ** Color of the map at (map_x, map_y), drawn over the scene pixel behind.
 ** Outside the map is MINIMAP_OUTSIDE. Inside, the scene is darkened and the
 ** wall or floor icon is drawn over it, one icon per cell: icon rows follow
@@ -54,7 +36,7 @@ static Uint32 minimap_cell_color(t_sdl *sdl, double map_x, double map_y, Uint32 
     u = MINIMAP_ICON - 1;
   if (v >= MINIMAP_ICON)
     v = MINIMAP_ICON - 1;
-  return (blend(shade_pixel(behind, MINIMAP_DIM), icon[v * MINIMAP_ICON + u]));
+  return (blend_pixel(shade_pixel(behind, MINIMAP_DIM), icon[v * MINIMAP_ICON + u]));
 }
 
 /*
@@ -96,7 +78,7 @@ static void   draw_minimap_player(t_sdl *sdl, t_raycaster *rc, int left, int top
       if (u < 0 || u >= MINIMAP_ICON || v < 0 || v >= MINIMAP_ICON)
         continue;
       pixel = sdl->buffer + py * WIN_X + px;
-      *pixel = blend(*pixel, icon[v * MINIMAP_ICON + u]);
+      *pixel = blend_pixel(*pixel, icon[v * MINIMAP_ICON + u]);
     }
 }
 
