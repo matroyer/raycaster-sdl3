@@ -5,16 +5,18 @@
 #include "raycaster.h"
 
 /*
-** Distance-based darkening, min(1, AMB_LIGHT / distance), as a fixed point
-** factor for shade_pixel (SHADE_ONE is full brightness).
+** Light carried by the player, at distance cells: full brightness at the
+** player, LIGHT_AMBIENT + (1 - LIGHT_AMBIENT) / (1 + (distance /
+** LIGHT_FALLOFF)^2), so it fades smoothly and never quite reaches black.
+** Returned as a fixed point factor for shade_pixel (SHADE_ONE is full).
 */
-Uint32        night_factor(double distance)
+Uint32        light_factor(double distance)
 {
+  double      ratio;
   double      factor;
 
-  factor = AMB_LIGHT / distance;
-  if (factor > 1.0)
-    factor = 1.0;
+  ratio = distance / LIGHT_FALLOFF;
+  factor = LIGHT_AMBIENT + (1.0 - LIGHT_AMBIENT) / (1.0 + ratio * ratio);
   return ((Uint32)(factor * SHADE_ONE));
 }
 

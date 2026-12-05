@@ -12,12 +12,14 @@ _Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
                "the rotated player icon does not fit in the minimap");
 
 /*
-** Color of the map at (map_x, map_y), drawn over the scene pixel behind.
-** Outside the map is MINIMAP_OUTSIDE. Inside, the scene is darkened and the
-** wall or floor icon is drawn over it, one icon per cell: icon rows follow
-** map x and icon columns map y, like the minimap itself.
+** Color of the map at (map_x, map_y), drawn over the scene pixel behind:
+** the scene is darkened and the cell's icon is drawn over it, one icon per
+** cell. Icon rows follow map x and icon columns map y, like the minimap.
+** Cells not explored yet, and everything outside the map, show the
+** unexplored icon, so the map edge is not given away either.
 */
-static Uint32 minimap_cell_color(t_sdl *sdl, double map_x, double map_y, Uint32 behind)
+static Uint32 minimap_cell_color(t_sdl *sdl, t_raycaster *rc, double map_x,
+                                 double map_y, Uint32 behind)
 {
   const Uint32 *icon;
   int         cell_x;
@@ -27,9 +29,13 @@ static Uint32 minimap_cell_color(t_sdl *sdl, double map_x, double map_y, Uint32 
 
   cell_x = (int)floor(map_x);
   cell_y = (int)floor(map_y);
-  if (cell_x < 0 || cell_x >= mapWidth || cell_y < 0 || cell_y >= mapHeight)
-    return (MINIMAP_OUTSIDE);
-  icon = sdl->minimap_icons[worldMap[cell_x][cell_y] == 0 ? MINIMAP_FLOOR : MINIMAP_WALL];
+  if (cell_x < 0 || cell_x >= mapWidth || cell_y < 0 || cell_y >= mapHeight
+      || !rc->explored[cell_x][cell_y])
+    icon = sdl->minimap_icons[MINIMAP_UNEXPLORED];
+  else if (worldMap[cell_x][cell_y] == 0)
+    icon = sdl->minimap_icons[MINIMAP_FLOOR];
+  else
+    icon = sdl->minimap_icons[MINIMAP_WALL];
   u = (int)((map_y - cell_y) * MINIMAP_ICON);
   v = (int)((map_x - cell_x) * MINIMAP_ICON);
   if (u >= MINIMAP_ICON)
@@ -122,7 +128,7 @@ void          draw_minimap(t_sdl *sdl, t_raycaster *rc)
     {
       pixel = sdl->buffer + (top + j) * WIN_X + left + i;
       map_y = rc->player_pos_y + (i + 0.5 - MINIMAP_SIZE / 2.0) / MINIMAP_CELL;
-      *pixel = minimap_cell_color(sdl, map_x, map_y, *pixel);
+      *pixel = minimap_cell_color(sdl, rc, map_x, map_y, *pixel);
     }
   }
   draw_minimap_player(sdl, rc, left, top);

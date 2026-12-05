@@ -21,3 +21,5 @@ The player moves on the grid, one cell or one quarter turn at a time. This Rayca
 - `Escape` Close the game
 
 The six buttons at the bottom of the screen move, strafe and turn with a left click.
+
+The player carries the light, so nearby cells are bright and distant ones fade into the dark. The minimap in the top right corner starts hidden and is revealed three cells around the player as they explore.

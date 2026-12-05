@@ -50,6 +50,18 @@ static void   set_view(t_raycaster *rc, double x, double y, double angle)
   rc->player_plane_y = -PLANE_LEN * c;
 }
 
+/*
+** Marks the cells within MINIMAP_REVEAL of the player's cell as explored,
+** a square clipped to the map. Walls do not block it.
+*/
+static void   reveal_around(t_raycaster *rc)
+{
+  for (int x = rc->cell_x - MINIMAP_REVEAL; x <= rc->cell_x + MINIMAP_REVEAL; x++)
+    for (int y = rc->cell_y - MINIMAP_REVEAL; y <= rc->cell_y + MINIMAP_REVEAL; y++)
+      if (x >= 0 && x < mapWidth && y >= 0 && y < mapHeight)
+        rc->explored[x][y] = true;
+}
+
 void          init_player(t_raycaster *rc)
 {
   rc->cell_x = INIT_P_CELL_X;
@@ -59,6 +71,8 @@ void          init_player(t_raycaster *rc)
   rc->anim_start = 0;
   rc->to_angle = rc->facing * SDL_PI_D / 2;
   set_view(rc, rc->cell_x + 0.5, rc->cell_y + 0.5, rc->to_angle);
+  SDL_memset(rc->explored, 0, sizeof(rc->explored));
+  reveal_around(rc);
 }
 
 /*
@@ -90,6 +104,7 @@ void          player_action(t_raycaster *rc, int action)
   {
     rc->cell_x += g_step_x[f];
     rc->cell_y += g_step_y[f];
+    reveal_around(rc);
   }
   else if (action == ACT_TURN_LEFT)
   {

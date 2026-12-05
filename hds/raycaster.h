@@ -28,7 +28,11 @@ extern int worldMap[mapWidth][mapHeight];
 #define PLANE_LEN       0.66
 // Duration of the animation of one step or one quarter turn
 #define MOVE_ANIM_NS    200000000
-#define AMB_LIGHT       7
+// The player carries the light: light_factor (color.c) falls off as
+// 1 / (1 + (d / LIGHT_FALLOFF)^2) with the distance d in cells, down to
+// LIGHT_AMBIENT far away. Raise LIGHT_FALLOFF to light further.
+#define LIGHT_FALLOFF   2.5
+#define LIGHT_AMBIENT   0.06
 #define MIN_WALL_DIST   0.0001
 
 // Textures (one per nonzero map value, plus floor and ceiling, see texture.c)
@@ -66,11 +70,14 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define MINIMAP_CELL      MINIMAP_ICON
 #define MINIMAP_BORDER    13
 #define MINIMAP_DIM       (SHADE_ONE / 3)
-#define MINIMAP_OUTSIDE   0x000000
+// Cells within MINIMAP_REVEAL of the player (a square) get explored; the
+// others, and everything outside the map, show the unexplored icon
+#define MINIMAP_REVEAL    3
 #define MINIMAP_WALL      0
 #define MINIMAP_FLOOR     1
 #define MINIMAP_PLAYER    2
-#define NB_MINIMAP_ICONS  3
+#define MINIMAP_UNEXPLORED 3
+#define NB_MINIMAP_ICONS  4
 
 _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
                && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y,
@@ -145,6 +152,7 @@ typedef struct      s_raycaster
   double          from_y;
   double          from_angle;
   double          to_angle;
+  bool            explored[mapWidth][mapHeight];
   double          player_pos_x;
   double          player_pos_y;
   double          player_dir_x;
@@ -169,7 +177,7 @@ typedef struct      s_raycaster
 } t_raycaster;
 
 // Proto
-Uint32    night_factor(double distance);
+Uint32    light_factor(double distance);
 int       mip_level(double foot_u, double foot_v);
 int       load_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);

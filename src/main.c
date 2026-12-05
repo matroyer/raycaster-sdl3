@@ -199,9 +199,7 @@ void          draw_vert_line(t_sdl *sdl, t_raycaster *rc, int x)
   column = sdl->textures[worldMap[rc->map_x][rc->map_y]][level]
     + (calc_tex_x(rc) >> level) * tex_h;
   tex_pos = (rc->draw_start - WIN_Y / 2 + rc->line_height / 2) * step;
-  shade = night_factor(rc->perp_wall_dist);
-  if (rc->side == 1)
-    shade /= 2;
+  shade = light_factor(rc->perp_wall_dist);
   for (int y = rc->draw_start; y <= rc->draw_end; y++)
   {
     tex_y = (int)tex_pos & (tex_h - 1);
@@ -266,7 +264,7 @@ void          draw_floor_ceiling(t_sdl *sdl, t_raycaster *rc)
     ceiling_tex = sdl->textures[CEILING_TEX][level];
     floor_row = sdl->buffer + y * WIN_X;
     ceiling_row = sdl->buffer + (WIN_Y - y - 1) * WIN_X;
-    shade = night_factor(row_dist);
+    shade = light_factor(row_dist);
     for (int x = 0; x < WIN_X; x++)
     {
       tex_off = ((fy >> 16) & (tex_h - 1)) * tex_w + ((fx >> 16) & (tex_w - 1));
