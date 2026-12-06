@@ -1,13 +1,16 @@
 # C/SDL3 Raycaster
 
+[![CI](https://github.com/matroyer/raycaster-sdl3/actions/workflows/ci.yml/badge.svg)](https://github.com/matroyer/raycaster-sdl3/actions/workflows/ci.yml)
+
 Quick implementation of [Lode's Raycaster Tutorial](https://lodev.org/cgtutor/raycasting.html) in C using SDL3. 
 
 ## Setup
 
-- Make sure that SDL3 libraries are installed on your computer
+- Make sure that SDL3 (3.4 or later) is installed on your computer
 - Clone this repository
 - Compile it with the `make` command (click [here](https://github.com/matroyer/simple-makefile) to see all of the Makefile's rules)
 - Launch the project with `./raycaster`
+- Run the tests with `make test`, and build a version with AddressSanitizer with `make debug` (`./raycaster_debug`)
 
 ## How to use
 

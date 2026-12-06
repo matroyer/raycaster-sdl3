@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    # SDL 3.4 (for SDL_LoadPNG) is packaged by Arch, not by Ubuntu yet
+    container: archlinux:latest
+    steps:
+      - name: Install the compiler and SDL3
+        run: pacman -Syu --noconfirm --needed gcc make sdl3
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make
+      - name: Test
+        run: make test

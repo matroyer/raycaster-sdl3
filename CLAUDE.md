@@ -13,11 +13,14 @@ The code targets **SDL3**: it includes `<SDL3/SDL.h>` and links `-lSDL3`. It was
 ```sh
 make          # builds ./raycaster (gcc, -O2 -W -Wall -Wextra -Werror)
 ./raycaster
+make debug    # builds ./raycaster_debug, with AddressSanitizer
+make test     # builds ./raycaster_tests (AddressSanitizer) and runs it
 make re       # clean rebuild; also: make clean / make fclean
-make debug    # rebuild with AddressSanitizer
 ```
 
-New `.c` files must be added by hand to `SRC` in the Makefile. `-Werror` is on, so any warning breaks the build. There are no tests and no linter. The `raycaster` binary is gitignored.
+Objects go to `build/release`, `build/debug` and `build/test`, so the three builds coexist and rebuild incrementally; header dependencies are tracked automatically (`-MMD -MP`). New engine `.c` files must be added by hand to `SRC` in the Makefile, new test files to `TEST_SRC`. `-Werror` is on, so any warning breaks the build. There is no linter. `build/` and the binaries are gitignored.
+
+Tests live in `tests/`: a small runner with no dependency (`tests/test.h` has the `CHECK`, `CHECK_INT` and `CHECK_NEAR` macros, which report `file:line` and keep going; `tests/main.c` runs the suites and exits 1 on a failure). There is one suite per area: `test_level.c` (parser: valid levels and every error, each freed so ASan catches leaks), `test_player.c` (moves, bumps, the action queue, fog; animations are ended by moving `anim_start` back by their duration), `test_color.c`, `test_hud.c`, and `test_render.c` (renders without a window into a bare buffer: a smoke test of the real level and its assets, and z-buffer checks that compare a view with and without its props). `parse_text` parses `TEST_HEADER` (a texture, `.`, `1`, a solid `P` pillar and a non solid `p` plant) followed by a level body. The parser's expected error messages go to stderr. CI (`.github/workflows/ci.yml`) runs `make` and `make test` on every push and pull request, in an `archlinux:latest` container, since SDL 3.4 (needed for `SDL_LoadPNG`) is not packaged by Ubuntu.
 
 The level and textures are loaded from `levels/` and `pics/` relative to the executable's directory (`SDL_GetBasePath`), not the current directory, so the binary must stay in the repo root next to them.
 
