@@ -35,11 +35,13 @@
 // Mechanisms (see mechanism.c): a lever is a wall used from the front, a
 // plate a floor that triggers when stepped on, both toggling their targets
 // (doors, secret walls); a secret wall opens for good into a floor; a
-// teleporter is a floor that sends the player to its destination.
+// teleporter is a floor that sends the player to its destination; stairs
+// are a floor that leads to a cell of another level file.
 #define MECH_LEVER      0
 #define MECH_PLATE      1
 #define MECH_SECRET     2
 #define MECH_TELEPORT   3
+#define MECH_STAIRS     4
 // Most targets of a lever or a plate, and most links in a level file
 #define MAX_LINKS       8
 #define MAX_LEVEL_LINKS 256
@@ -248,7 +250,8 @@ typedef struct      s_door
 // (shown by tex_off or tex_on on every face of its wall) and whether a
 // secret wall has opened into open_cell. The targets of a lever or a plate
 // are cell indices (x * size_y + y) of doors and secret walls; a
-// teleporter sends the player to (dest_x, dest_y).
+// teleporter sends the player to (dest_x, dest_y), stairs to that cell of
+// level_file, facing dest_facing.
 typedef struct      s_mech
 {
   int             type;
@@ -262,6 +265,8 @@ typedef struct      s_mech
   int             nb_targets;
   int             dest_x;
   int             dest_y;
+  int             dest_facing;
+  char            *level_file;
 } t_mech;
 
 // A sprite placed in the level, at (x, y) in map coordinates (the center of
@@ -280,7 +285,9 @@ typedef struct      s_prop
 // of each sprite image (whether it blocks the way, and the PNG of its
 // minimap icon or NULL), the sprites placed in the grid (props, one per
 // cell whose sprite is not -1), the doors (one per door cell) and the
-// mechanisms (one per cell whose mech is not -1).
+// mechanisms (one per cell whose mech is not -1). exit is the stairs the
+// player just arrived on (an index in mechs), or -1: the main loop then
+// changes level (see take_stairs).
 typedef struct      s_level
 {
   int             size_x;
@@ -301,6 +308,7 @@ typedef struct      s_level
   int             nb_doors;
   t_mech          *mechs;
   int             nb_mechs;
+  int             exit;
 } t_level;
 
 // The player: its grid state (cell and facing), the animation towards it
@@ -373,6 +381,7 @@ Uint32    light_factor(double distance);
 int       mip_level(double foot_u, double foot_v);
 int       load_textures(t_sdl *sdl, const t_level *level);
 int       load_sprite_textures(t_sdl *sdl, const t_level *level);
+void      free_level_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
@@ -385,6 +394,8 @@ void      draw_sprites(t_game *game, const double *zbuffer);
 void      draw_minimap(t_game *game);
 void      draw_full_map(t_game *game);
 void      init_player(t_player *player, t_level *level);
+void      place_player(t_player *player, t_level *level, int x, int y,
+                       int facing);
 void      update_player(t_player *player, t_level *level);
 int       player_can(const t_player *player, const t_level *level, int action);
 void      player_action(t_player *player, t_level *level, int action);
@@ -398,6 +409,7 @@ bool      can_use(const t_player *player, const t_level *level);
 void      use_front(t_player *player, t_level *level, Uint64 now);
 void      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
                        Uint64 now);
+int       take_stairs(t_game *game);
 bool      view_use_at(const t_level *level, const t_player *player,
                       float x, float y);
 int       hud_button_at(float x, float y);

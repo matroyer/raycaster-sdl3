@@ -11,8 +11,9 @@
 ** The player uses what is in the cell in front of them (ACT_USE), with
 ** Space or a click on it in the 3D view: a door that is not linked, or a
 ** lever. Levers and plates toggle their targets: doors slide the other
-** way, secret walls open for good. Plates and teleporters act when the
-** player arrives on them (see player.c).
+** way, secret walls open for good. Plates, teleporters and stairs act
+** when the player arrives on them (see player.c); stairs leave it to the
+** main loop to change level (take_stairs).
 */
 
 // Part of a wall face, around its center, that a click on a lever must hit
@@ -187,6 +188,63 @@ void          use_front(t_player *player, t_level *level, Uint64 now)
     toggle_door(level, door, player, now);
   else if (lever)
     trigger_mech(level, lever, player, now);
+}
+
+/*
+** Whether the player can stand on cell (x, y) of level: a floor that no
+** solid sprite blocks.
+*/
+static bool   can_stand(const t_level *level, int x, int y)
+{
+  const t_cell *cell;
+
+  cell = level_cell(level, x, y);
+  return (cell && cell->type == CELL_FLOOR
+          && (cell->sprite < 0 || !level->sprite_solid[cell->sprite]));
+}
+
+/*
+** Takes the stairs of the level's exit: loads their level and its images,
+** then replaces the current ones and puts the player on the stairs'
+** destination, or on the level's start if that is not a floor. When the
+** new level or an image fails to load, the player stays where they are.
+** The fog of the level left is lost.
+*/
+int           take_stairs(t_game *game)
+{
+  const t_mech *stairs;
+  t_level     next;
+  t_sdl       images;
+
+  stairs = &game->level.mechs[game->level.exit];
+  game->level.exit = -1;
+  SDL_zero(images);
+  if (load_level(&next, stairs->level_file) != 0
+      || load_textures(&images, &next) != 0
+      || load_sprite_textures(&images, &next) != 0)
+  {
+    fprintf(stderr, "The stairs to %s are blocked\n", stairs->level_file);
+    free_level_textures(&images);
+    free_level(&next);
+    return (-1);
+  }
+  if (can_stand(&next, stairs->dest_x, stairs->dest_y))
+    place_player(&game->player, &next, stairs->dest_x, stairs->dest_y,
+                 stairs->dest_facing);
+  else
+  {
+    fprintf(stderr, "The stairs lead to (%d, %d), not a floor of %s\n",
+            stairs->dest_x, stairs->dest_y, stairs->level_file);
+    init_player(&game->player, &next);
+  }
+  free_level_textures(&game->sdl);
+  free_level(&game->level);
+  game->level = next;
+  game->sdl.textures = images.textures;
+  game->sdl.nb_textures = images.nb_textures;
+  game->sdl.sprite_tex = images.sprite_tex;
+  game->sdl.nb_sprite_tex = images.nb_sprite_tex;
+  return (0);
 }
 
 /*

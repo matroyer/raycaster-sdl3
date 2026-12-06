@@ -104,6 +104,21 @@ static void   test_valid(void)
   CHECK_INT(level.mechs[3].dest_y, 1);
   free_level(&level);
   CHECK(level.mechs == NULL && level.nb_mechs == 0);
+
+  // Stairs, each with its own copy of the level file name
+  CHECK_INT(parse_text(&level, "stairs > p other.txt 3 4 w\n"
+                       "start 0 0 n\nmap\n.>>\n"), 0);
+  CHECK_INT(level.exit, -1);
+  CHECK_INT(level.nb_mechs, 2);
+  CHECK_INT(level.mechs[0].type, MECH_STAIRS);
+  CHECK_INT(level.mechs[0].dest_x, 3);
+  CHECK_INT(level.mechs[0].dest_y, 4);
+  CHECK_INT(level.mechs[0].dest_facing, FACING_W);
+  CHECK_INT(level_cell(&level, 0, 1)->sprite, 1);
+  CHECK(level.mechs[0].level_file && level.mechs[1].level_file
+        && level.mechs[0].level_file != level.mechs[1].level_file
+        && SDL_strcmp(level.mechs[1].level_file, "other.txt") == 0);
+  free_level(&level);
 }
 
 /*
@@ -168,6 +183,12 @@ static void   test_errors(void)
     "lever L t t\nlink 0 1 0\nstart 0 0 n\nmap\n.L\n",
     "lever L t t\nlink 0 1 0 -1\nstart 0 0 n\nmap\n.L\n",
     "secret S 1 .\nlink 0 1 0 1\nstart 0 0 n\nmap\n.S\n",
+    "stairs > . l.txt 0 0\nstart 0 0 n\nmap\n.\n",
+    "stairs > . l.txt 0 0 up\nstart 0 0 n\nmap\n.\n",
+    "stairs > . l.txt -1 0 n\nstart 0 0 n\nmap\n.\n",
+    "stairs > P l.txt 0 0 n\nstart 0 0 n\nmap\n.\n",
+    "stairs > 1 l.txt 0 0 n\nstart 0 0 n\nmap\n.\n",
+    "stairs > . l.txt 0 0 n\nstart 0 0 n\nmap\n.>x\n",
   };
   t_level     level;
 
@@ -188,6 +209,9 @@ static void   test_level_file(void)
   CHECK(level.size_x > 0 && level.size_y > 0);
   CHECK(level.nb_textures > 0);
   CHECK(level.nb_props > 0);
+  CHECK(level.nb_doors > 0 && level.nb_mechs > 0);
+  free_level(&level);
+  CHECK_INT(load_level(&level, "levels/level2.txt"), 0);
   free_level(&level);
   CHECK(load_level(&level, "levels/missing.txt") != 0);
   free_level(&level);

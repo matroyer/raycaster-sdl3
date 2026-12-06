@@ -5,9 +5,10 @@
 # sprite <name> <png> [solid] [icon <png>], prop <char> <floor tile> <sprite>,
 # door <char> <floor tile> <texture>, lever <char> <off> <on>,
 # plate <char> <floor tile>, secret <char> <wall tile> <floor tile>,
-# teleport <char> <floor tile>, link <x> <y> <x> <y>, start <x> <y>
-# <n|e|s|w>, then map and the grid. Each line of the grid is a row of the
-# map, north at the top, like on the minimap; cells are (row, column).
+# teleport <char> <floor tile>, stairs <char> <floor tile> <level> <x> <y>
+# <n|e|s|w>, link <x> <y> <x> <y>, start <x> <y> <n|e|s|w>, then map and
+# the grid. Each line of the grid is a row of the map, north at the top,
+# like on the minimap; cells are (row, column).
 
 texture concrete    pics/concrete_wall.png
 texture bricks      pics/bricks_orange.png
@@ -33,11 +34,13 @@ sprite pillar pics/sprites/pillar.png solid icon pics/minimap/pillar.png
 sprite barrel pics/sprites/barrel.png solid
 sprite plant  pics/sprites/plant.png
 sprite glow   pics/sprites/teleport.png icon pics/minimap/teleport.png
+sprite arch   pics/sprites/stairs.png icon pics/minimap/stairs.png
 
 prop  P . pillar
 prop  B . barrel
 prop  p . plant
 prop  g . glow
+prop  a . arch
 
 door  D . door
 
@@ -52,6 +55,9 @@ link 19 8  21 8
 link 14 4  16 4
 link 12 21 1 5
 link 1 4   12 19
+
+# The stairs in the south east corner go down to level 2
+stairs > a levels/level2.txt 1 2 e
 
 start 22 12 n
 
@@ -78,5 +84,5 @@ map
 14.4....L..............1
 14.444444...p..........1
 14......D.......BB.....1
-144444444..............1
+144444444.............>1
 111111111111111111111111

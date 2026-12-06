@@ -37,6 +37,11 @@
 **                                   the floor tile when a target
 **   teleport <char> <tile>          a floor tile that sends the player to
 **                                   its destination
+**   stairs <char> <tile> <level> <x> <y> <n|e|s|w>
+**                                   a floor tile that leads to the cell
+**                                   (x, y) of another level file (relative
+**                                   to the executable), facing that way;
+**                                   checked only when taken
 **   link <x> <y> <x> <y>            from the lever or the plate in the
 **                                   first cell to a door or a secret wall
 **                                   in the second (a linked door only
@@ -50,7 +55,8 @@
 ** character a cell (map y, going east), so the file reads like the minimap.
 ** Every row has the same length and every character must be a tile.
 ** The grid does not need a solid border: rays and steps stop at its edge.
-** Tiles made from another tile (prop, door, plate, secret, teleport) take
+** Tiles made from another tile (prop, door, plate, secret, teleport,
+** stairs) take
 ** a copy of it, which cannot be a mechanism; a plate or a teleporter may
 ** hold a sprite that is not solid.
 */
@@ -420,12 +426,24 @@ static int    parse_count(const char *word)
   return ((int)value);
 }
 
-static int    parse_start(t_parser *p, char **words, int nb_words)
+/*
+** The facing named by word (n, e, s or w), or -1.
+*/
+static int    parse_facing(const char *word)
 {
   static const char *facings[4] =
   {
     [FACING_S] = "s", [FACING_E] = "e", [FACING_N] = "n", [FACING_W] = "w"
   };
+
+  for (int f = 0; f < 4; f++)
+    if (SDL_strcmp(word, facings[f]) == 0)
+      return (f);
+  return (-1);
+}
+
+static int    parse_start(t_parser *p, char **words, int nb_words)
+{
   t_level     *level;
 
   level = p->level;
@@ -435,13 +453,38 @@ static int    parse_start(t_parser *p, char **words, int nb_words)
   level->start_y = parse_count(words[2]);
   if (level->start_x < 0 || level->start_y < 0)
     return (parse_error(p, "the start cell must be two numbers from 0"));
-  level->start_facing = -1;
-  for (int f = 0; f < 4; f++)
-    if (SDL_strcmp(words[3], facings[f]) == 0)
-      level->start_facing = f;
+  level->start_facing = parse_facing(words[3]);
   if (level->start_facing < 0)
     return (parse_error(p, "the start facing must be n, e, s or w"));
   p->has_start = true;
+  return (0);
+}
+
+/*
+** Stairs: a floor tile, without a solid sprite, leading to a cell of
+** another level. The template keeps its own copy of the file name.
+*/
+static int    parse_stairs(t_parser *p, char **words, int nb_words)
+{
+  t_mech      *mech;
+  int         c;
+
+  if (nb_words != 7)
+    return (parse_error(p, "usage: stairs <char> <tile> <level> <x> <y> "
+                        "<n|e|s|w>"));
+  if (parse_floor_mech(p, words, 3, MECH_STAIRS) != 0)
+    return (-1);
+  c = (unsigned char)words[1][0];
+  mech = &p->tile_mechs[c];
+  mech->dest_x = parse_count(words[4]);
+  mech->dest_y = parse_count(words[5]);
+  mech->dest_facing = parse_facing(words[6]);
+  if (mech->dest_x < 0 || mech->dest_y < 0 || mech->dest_facing < 0)
+    return (parse_error(p, "the stairs lead to two numbers from 0 and a "
+                        "facing, n, e, s or w"));
+  mech->level_file = SDL_strdup(words[3]);
+  if (!mech->level_file)
+    return (parse_error(p, "out of memory"));
   return (0);
 }
 
@@ -549,6 +592,8 @@ static int    parse_directive(t_parser *p, char **words, int nb_words)
     return (parse_secret(p, words, nb_words));
   if (SDL_strcmp(words[0], "teleport") == 0)
     return (parse_floor_mech(p, words, nb_words, MECH_TELEPORT));
+  if (SDL_strcmp(words[0], "stairs") == 0)
+    return (parse_stairs(p, words, nb_words));
   if (SDL_strcmp(words[0], "link") == 0)
     return (parse_link(p, words, nb_words));
   if (SDL_strcmp(words[0], "start") == 0)
@@ -696,7 +741,8 @@ static int    collect_doors(t_parser *p)
 
 /*
 ** Makes the mechanisms of the cells whose mech holds a tile character,
-** from that tile's template, and points the cells to them.
+** from that tile's template, and points the cells to them. Each stairs
+** gets its own copy of its level file name.
 */
 static int    collect_mechs(t_parser *p)
 {
@@ -704,6 +750,7 @@ static int    collect_mechs(t_parser *p)
   t_cell      *cell;
   t_mech      *mech;
   int         n;
+  int         c;
 
   level = p->level;
   n = 0;
@@ -720,11 +767,18 @@ static int    collect_mechs(t_parser *p)
       cell = level_cell(level, x, y);
       if (cell->mech < 0)
         continue;
+      c = cell->mech;
       mech = &level->mechs[level->nb_mechs];
-      *mech = p->tile_mechs[cell->mech];
+      *mech = p->tile_mechs[c];
       mech->x = x;
       mech->y = y;
       cell->mech = level->nb_mechs++;
+      if (p->tile_mechs[c].level_file)
+      {
+        mech->level_file = SDL_strdup(p->tile_mechs[c].level_file);
+        if (!mech->level_file)
+          return (parse_error(p, "out of memory"));
+      }
     }
   return (0);
 }
@@ -879,6 +933,7 @@ int           parse_level(t_level *level, const char *name, const char *text)
 
   SDL_zero(p);
   SDL_zerop(level);
+  level->exit = -1;
   p.level = level;
   p.name = name;
   copy = SDL_strdup(text);
@@ -891,6 +946,8 @@ int           parse_level(t_level *level, const char *name, const char *text)
     SDL_free(p.texture_names[i]);
   for (int i = 0; i < level->nb_sprites; i++)
     SDL_free(p.sprite_names[i]);
+  for (int c = 0; c < NB_TILE_CHARS; c++)
+    SDL_free(p.tile_mechs[c].level_file);
   SDL_free(lines);
   SDL_free(copy);
   return (ret);
@@ -906,6 +963,7 @@ int           load_level(t_level *level, const char *file)
   int         ret;
 
   SDL_zerop(level);
+  level->exit = -1;
   if (SDL_asprintf(&path, "%s%s", get_base_path(), file) < 0)
   {
     fprintf(stderr, "Cannot build the path of %s\n", file);
@@ -948,7 +1006,10 @@ void          free_level(t_level *level)
   SDL_free(level->doors);
   level->doors = NULL;
   level->nb_doors = 0;
+  for (int i = 0; i < level->nb_mechs; i++)
+    SDL_free(level->mechs[i].level_file);
   SDL_free(level->mechs);
   level->mechs = NULL;
   level->nb_mechs = 0;
+  level->exit = -1;
 }

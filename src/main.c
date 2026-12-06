@@ -231,6 +231,8 @@ void          raycaster(t_game *game)
   while (!done)
   {
     update_player(&game->player, &game->level);
+    if (game->level.exit >= 0)
+      take_stairs(game);
     update_doors(&game->level, SDL_GetTicksNS());
     render_scene(game);
     if (game->sdl.map_open)

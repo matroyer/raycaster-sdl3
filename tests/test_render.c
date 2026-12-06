@@ -213,9 +213,94 @@ static void   test_fade(void)
   free_game(&game);
 }
 
+/*
+** The index of the first stairs of the level, or -1.
+*/
+static int    find_stairs(const t_level *level)
+{
+  for (int i = 0; i < level->nb_mechs; i++)
+    if (level->mechs[i].type == MECH_STAIRS)
+      return (i);
+  return (-1);
+}
+
+/*
+** Draws the scene and both maps of the current level (ASan watches).
+*/
+static void   draw_all(t_game *game)
+{
+  render_scene(game);
+  draw_minimap(game);
+  render_scene(game);
+  draw_full_map(game);
+}
+
+/*
+** Down the stairs of level 1 to level 2 and back up: the level and its
+** images are replaced and the player stands on the stairs' destination.
+** Stairs to a missing level or a bad cell keep the player safe.
+*/
+static void   test_stairs(void)
+{
+  t_game      game;
+  t_mech      *stairs;
+
+  if (load_game(&game, NULL) != 0)
+    check_failed(__FILE__, __LINE__, "the level does not load");
+  else
+  {
+    // Stepping onto the stairs sets the exit
+    stairs = &game.level.mechs[find_stairs(&game.level)];
+    place_player(&game.player, &game.level, stairs->x - 1, stairs->y,
+                 FACING_S);
+    player_action(&game.player, &game.level, ACT_FORWARD);
+    game.player.anim_start -= MOVE_ANIM_NS;
+    update_player(&game.player, &game.level);
+    CHECK_INT(game.level.exit, find_stairs(&game.level));
+    CHECK_INT(take_stairs(&game), 0);
+    CHECK_INT(game.level.exit, -1);
+    CHECK_INT(game.level.size_x, 9);
+    CHECK_INT(game.sdl.nb_textures, game.level.nb_textures);
+    CHECK_INT(game.sdl.nb_sprite_tex, game.level.nb_sprites);
+    CHECK_INT(game.player.cell_x, 1);
+    CHECK_INT(game.player.cell_y, 2);
+    CHECK_INT(game.player.facing, FACING_E);
+    CHECK(!game.player.moving);
+    CHECK(level_cell(&game.level, 1, 2)->explored);
+    draw_all(&game);
+    // Back up
+    game.level.exit = find_stairs(&game.level);
+    CHECK_INT(take_stairs(&game), 0);
+    CHECK_INT(game.level.size_x, 24);
+    CHECK_INT(game.player.cell_x, 21);
+    CHECK_INT(game.player.cell_y, 22);
+    CHECK_INT(game.player.facing, FACING_N);
+    draw_all(&game);
+    // Blocked stairs: the level stays
+    stairs = &game.level.mechs[find_stairs(&game.level)];
+    SDL_free(stairs->level_file);
+    stairs->level_file = SDL_strdup("levels/missing.txt");
+    game.level.exit = find_stairs(&game.level);
+    CHECK_INT(take_stairs(&game), -1);
+    CHECK_INT(game.level.exit, -1);
+    CHECK_INT(game.level.size_x, 24);
+    CHECK_INT(game.player.cell_x, 21);
+    // Stairs to a wall lead to the start
+    SDL_free(stairs->level_file);
+    stairs->level_file = SDL_strdup("levels/level2.txt");
+    stairs->dest_x = 0;
+    game.level.exit = find_stairs(&game.level);
+    CHECK_INT(take_stairs(&game), 0);
+    CHECK_INT(game.player.cell_x, game.level.start_x);
+    CHECK_INT(game.player.cell_y, game.level.start_y);
+  }
+  free_game(&game);
+}
+
 void          test_render(void)
 {
   test_smoke();
   test_zbuffer();
   test_fade();
+  test_stairs();
 }

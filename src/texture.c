@@ -409,12 +409,12 @@ int           load_hud_icons(t_sdl *sdl)
   return (0);
 }
 
-void          free_textures(t_sdl *sdl)
+/*
+** Frees the images of the level (textures and sprites), which change with
+** it.
+*/
+void          free_level_textures(t_sdl *sdl)
 {
-  SDL_free(sdl->minimap_frame);
-  sdl->minimap_frame = NULL;
-  SDL_free(sdl->hud_icons);
-  sdl->hud_icons = NULL;
   for (int i = 0; i < sdl->nb_textures; i++)
   {
     SDL_free(sdl->textures[i].wall[0]);
@@ -431,4 +431,16 @@ void          free_textures(t_sdl *sdl)
   SDL_free(sdl->sprite_tex);
   sdl->sprite_tex = NULL;
   sdl->nb_sprite_tex = 0;
+}
+
+/*
+** Frees every image: the level's and the icons of the maps and the HUD.
+*/
+void          free_textures(t_sdl *sdl)
+{
+  SDL_free(sdl->minimap_frame);
+  sdl->minimap_frame = NULL;
+  SDL_free(sdl->hud_icons);
+  sdl->hud_icons = NULL;
+  free_level_textures(sdl);
 }

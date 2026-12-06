@@ -70,14 +70,15 @@ static void   reveal_around(const t_player *player, t_level *level)
 }
 
 /*
-** Puts the player on the level's start cell. The level loader checked that
-** it is a floor inside the level.
+** Puts the player on cell (x, y), facing facing, standing still, and
+** reveals around them. The caller checks that the cell is a floor.
 */
-void          init_player(t_player *player, t_level *level)
+void          place_player(t_player *player, t_level *level, int x, int y,
+                           int facing)
 {
-  player->cell_x = level->start_x;
-  player->cell_y = level->start_y;
-  player->facing = level->start_facing;
+  player->cell_x = x;
+  player->cell_y = y;
+  player->facing = facing;
   player->moving = false;
   player->anim_start = 0;
   player->bumping = false;
@@ -85,6 +86,16 @@ void          init_player(t_player *player, t_level *level)
   player->to_angle = player->facing * SDL_PI_D / 2;
   set_view(player, player->cell_x + 0.5, player->cell_y + 0.5, player->to_angle);
   reveal_around(player, level);
+}
+
+/*
+** Puts the player on the level's start cell. The level loader checked that
+** it is a floor inside the level.
+*/
+void          init_player(t_player *player, t_level *level)
+{
+  place_player(player, level, level->start_x, level->start_y,
+               level->start_facing);
 }
 
 /*
@@ -169,7 +180,8 @@ void          player_action(t_player *player, t_level *level, int action)
 /*
 ** The player just arrived on their cell at the end of a step, at the time
 ** now: a plate triggers, a teleporter sends them to its destination at
-** once, keeping their facing.
+** once, keeping their facing, stairs set the level's exit for the main
+** loop to change level.
 */
 static void   arrive(t_player *player, t_level *level, Uint64 now)
 {
@@ -190,6 +202,8 @@ static void   arrive(t_player *player, t_level *level, Uint64 now)
              player->to_angle);
     reveal_around(player, level);
   }
+  else if (mech->type == MECH_STAIRS)
+    level->exit = cell->mech;
 }
 
 /*
