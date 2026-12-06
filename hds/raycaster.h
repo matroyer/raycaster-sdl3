@@ -25,9 +25,13 @@
 // does not blow it up to fill the screen. Solid ones never come that close.
 #define SPRITE_NEAR     0.2
 #define SPRITE_FADE     0.7
-// Cell types
+// Cell types. A door is a floor cell with a sliding panel across its
+// middle (see render.c and mechanism.c).
 #define CELL_FLOOR      0
 #define CELL_WALL       1
+#define CELL_DOOR       2
+// Time a door takes to slide fully open or closed
+#define DOOR_ANIM_NS    600000000
 // Wall faces, named after the direction they look towards. The map's x
 // axis runs south (down the level file and the minimap), its y axis east.
 #define FACE_N          0
@@ -96,7 +100,8 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define MINIMAP_FLOOR     1
 #define MINIMAP_PLAYER    2
 #define MINIMAP_UNEXPLORED 3
-#define NB_MINIMAP_ICONS  4
+#define MINIMAP_DOOR      4
+#define NB_MINIMAP_ICONS  5
 // Full screen map (M or Tab): the whole level, centered, at least
 // FULLMAP_MARGIN pixels from the window edges
 #define FULLMAP_MARGIN    32
@@ -115,6 +120,9 @@ _Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
 #define ACT_BACK          4
 #define ACT_STRAFE_RIGHT  5
 #define NB_ACTIONS        6
+// Uses what is in front of the player (a door): Space or a click in the 3D
+// view, not a HUD button, so it comes after NB_ACTIONS
+#define ACT_USE           6
 
 // HUD: the action buttons, HUD_ICON pixels square with HUD_GAP pixels
 // between them, centered at the bottom of the screen, HUD_MARGIN pixels
@@ -189,9 +197,10 @@ typedef struct      s_sdl
 } t_sdl;
 
 // One cell of the level. Textures are indices in the level's texture list:
-// a wall has one per face, a floor cell its floor and ceiling (-1 where
-// unused). sprite is the index of the sprite standing at the center of a
-// floor cell in the level's sprite list, or -1.
+// a wall has one per face, a floor or door cell its floor and ceiling (-1
+// where unused). sprite is the index of the sprite standing at the center
+// of a floor cell in the level's sprite list, or -1. door is the index of
+// a door cell's door in the level's doors, or -1.
 typedef struct      s_cell
 {
   int             type;
@@ -199,8 +208,26 @@ typedef struct      s_cell
   int             floor_tex;
   int             ceiling_tex;
   int             sprite;
+  int             door;
   bool            explored;
 } t_cell;
+
+// A door in cell (x, y): a panel across the middle of the cell, textured
+// with tex, between two walls. axis is the map axis the way through it
+// follows (0: x, the panel lies on the line x + 0.5; 1: y). open goes from
+// 0 (closed) to 1 (slid fully aside); it slides from `from` towards target
+// (true: open) since anim_start (see mechanism.c).
+typedef struct      s_door
+{
+  int             x;
+  int             y;
+  int             axis;
+  int             tex;
+  bool            target;
+  double          from;
+  double          open;
+  Uint64          anim_start;
+} t_door;
 
 // A sprite placed in the level, at (x, y) in map coordinates (the center of
 // its cell). dist is scratch space: the squared distance to the player, set
@@ -216,8 +243,8 @@ typedef struct      s_prop
 // The level: size_x rows (map x, lines of the level file) by size_y columns
 // (map y), cell (x, y) at cells[x * size_y + y], the PNG of each texture and
 // of each sprite image (whether it blocks the way, and the PNG of its
-// minimap icon or NULL), and the sprites placed in the grid (props, one per
-// cell whose sprite is not -1).
+// minimap icon or NULL), the sprites placed in the grid (props, one per
+// cell whose sprite is not -1) and the doors (one per door cell).
 typedef struct      s_level
 {
   int             size_x;
@@ -234,6 +261,8 @@ typedef struct      s_level
   char            *sprite_icons[MAX_SPRITES];
   t_prop          *props;
   int             nb_props;
+  t_door          *doors;
+  int             nb_doors;
 } t_level;
 
 // The player: its grid state (cell and facing), the animation towards it
@@ -263,7 +292,10 @@ typedef struct      s_player
 } t_player;
 
 // One ray of the wall pass, cast for each screen column (see render.c).
-// hit is false when the ray left the level without meeting a wall.
+// hit is false when the ray left the level without meeting a wall or a
+// door panel; otherwise (map_x, map_y) is the cell hit and face the face
+// it hit (for a door, the side of the panel). tex_shift is the part of a
+// door slid aside, which shifts its texture.
 typedef struct      s_ray
 {
   double          dir_x;
@@ -278,7 +310,9 @@ typedef struct      s_ray
   int             step_y;
   int             side;
   bool            hit;
+  int             face;
   int             tex;
+  double          tex_shift;
   int             line_height;
   int             draw_start;
   int             draw_end;
@@ -306,6 +340,8 @@ void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_icons(t_sdl *sdl);
+void      cast_column(const t_level *level, const t_player *player,
+                      t_ray *ray, int x);
 void      render_scene(t_game *game);
 void      draw_sprites(t_game *game, const double *zbuffer);
 void      draw_minimap(t_game *game);
@@ -314,6 +350,13 @@ void      init_player(t_player *player, t_level *level);
 void      update_player(t_player *player, t_level *level);
 int       player_can(const t_player *player, const t_level *level, int action);
 void      player_action(t_player *player, t_level *level, int action);
+bool      door_passable(const t_door *door);
+void      update_doors(t_level *level, Uint64 now);
+bool      toggle_door(t_level *level, t_door *door, const t_player *player,
+                      Uint64 now);
+t_door    *front_door(const t_player *player, const t_level *level);
+bool      view_use_at(const t_level *level, const t_player *player,
+                      float x, float y);
 int       hud_button_at(float x, float y);
 void      draw_hud(t_game *game);
 

@@ -57,6 +57,23 @@ static void   test_valid(void)
   CHECK_INT(level_cell(&level, 0, 1)->wall_tex[FACE_N], 0);
   CHECK_INT(level_cell(&level, 0, 1)->wall_tex[FACE_E], 1);
   free_level(&level);
+
+  // Doors, closed, their way along the axis that is not walled in
+  CHECK_INT(parse_text(&level, "start 0 1 s\nmap\n1.11\n1D11\n1.1D\n"
+                       "...1\n"), 0);
+  CHECK_INT(level.nb_doors, 2);
+  CHECK_INT(level_cell(&level, 1, 1)->type, CELL_DOOR);
+  CHECK_INT(level_cell(&level, 1, 1)->door, 0);
+  CHECK_INT(level_cell(&level, 1, 1)->floor_tex, 0);
+  CHECK_INT(level_cell(&level, 0, 1)->door, -1);
+  CHECK_INT(level.doors[0].x, 1);
+  CHECK_INT(level.doors[0].y, 1);
+  CHECK_INT(level.doors[0].axis, 0);
+  CHECK_INT(level.doors[0].tex, 0);
+  CHECK(!level.doors[0].target && level.doors[0].open == 0);
+  CHECK_INT(level.doors[1].axis, 1);
+  free_level(&level);
+  CHECK(level.doors == NULL && level.nb_doors == 0);
 }
 
 /*
@@ -92,6 +109,14 @@ static void   test_errors(void)
     "prop X 1 pillar\nstart 0 0 n\nmap\n.\n",
     "prop X z pillar\nstart 0 0 n\nmap\n.\n",
     "a b c d e f g h i\nstart 0 0 n\nmap\n.\n",
+    "door X . nope\nstart 0 0 n\nmap\n.\n",
+    "door X 1 t\nstart 0 0 n\nmap\n.\n",
+    "door X p t\nstart 0 0 n\nmap\n.\n",
+    "door X . t t\nstart 0 0 n\nmap\n.\n",
+    "start 0 0 n\nmap\n.D.\n",
+    "start 0 0 n\nmap\n.1.\n1D1\n.1.\n",
+    "start 0 0 n\nmap\n..\n1D\n",
+    "start 1 1 n\nmap\n111\n1D1\n1.1\n",
   };
   t_level     level;
 

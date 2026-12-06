@@ -43,7 +43,8 @@ void      check_failed(const char *file, int line, const char *format, ...);
   } while (0)
 
 // Header of the levels built by parse_text: a texture, a floor '.', a wall
-// '1', a solid sprite 'P' (pillar) and a non solid one 'p' (plant). It is
+// '1', a solid sprite 'P' (pillar), a non solid one 'p' (plant) and a door
+// 'D'. It is
 // TEST_HEADER_LINES lines long, for the line numbers of errors.
 #define TEST_HEADER                                                       \
   "texture t pics/wood.png\n"                                             \
@@ -52,8 +53,9 @@ void      check_failed(const char *file, int line, const char *format, ...);
   "sprite pillar pics/sprites/pillar.png solid\n"                         \
   "sprite plant pics/sprites/plant.png\n"                                 \
   "prop P . pillar\n"                                                     \
-  "prop p . plant\n"
-#define TEST_HEADER_LINES 7
+  "prop p . plant\n"                                                      \
+  "door D . t\n"
+#define TEST_HEADER_LINES 8
 
 int       parse_text(t_level *level, const char *body);
 
@@ -63,5 +65,6 @@ void      test_player(void);
 void      test_color(void);
 void      test_hud(void);
 void      test_render(void);
+void      test_mechanism(void);
 
 #endif /* !TEST_H_ */

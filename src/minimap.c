@@ -15,7 +15,8 @@ _Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
 /*
 ** Icon of cell (x, y): cells not explored yet, and everything outside the
 ** level, show the unexplored icon, so the level's edge is not given away.
-** A floor cell with a sprite shows the sprite's icon if it has one.
+** A floor cell with a sprite shows the sprite's icon if it has one, a door
+** cell the door icon.
 */
 static const Uint32 *cell_icon(t_game *game, int x, int y)
 {
@@ -29,6 +30,8 @@ static const Uint32 *cell_icon(t_game *game, int x, int y)
     return (game->sdl.sprite_tex[cell->sprite].icon);
   if (cell->type == CELL_FLOOR)
     return (game->sdl.minimap_icons[MINIMAP_FLOOR]);
+  if (cell->type == CELL_DOOR)
+    return (game->sdl.minimap_icons[MINIMAP_DOOR]);
   return (game->sdl.minimap_icons[MINIMAP_WALL]);
 }
 

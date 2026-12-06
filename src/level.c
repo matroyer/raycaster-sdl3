@@ -23,6 +23,11 @@
 **                                   (without one, they show as floor).
 **   prop <char> <tile> <sprite>     a floor tile (defined above) with that
 **                                   sprite at the center of the cell
+**   door <char> <tile> <texture>    a door on a floor tile without sprite:
+**                                   a panel with that texture across the
+**                                   middle of the cell, that slides aside.
+**                                   It must stand between two walls, on
+**                                   opposite sides.
 **   start <x> <y> <n|e|s|w>         the player's cell and facing
 **   map                             the grid, on every line that follows
 **
@@ -45,6 +50,7 @@ typedef struct      s_parser
   t_cell          tiles[NB_TILE_CHARS];
   bool            defined[NB_TILE_CHARS];
   bool            has_start;
+  int             map_line;
 } t_parser;
 
 static int    parse_error(t_parser *p, const char *format, ...)
@@ -125,6 +131,7 @@ static int    parse_floor(t_parser *p, char **words, int nb_words)
   cell.floor_tex = find_texture(p, words[2]);
   cell.ceiling_tex = find_texture(p, words[3]);
   cell.sprite = -1;
+  cell.door = -1;
   cell.explored = false;
   if (cell.floor_tex < 0 || cell.ceiling_tex < 0)
     return (-1);
@@ -154,6 +161,7 @@ static int    parse_wall(t_parser *p, char **words, int nb_words)
   cell.floor_tex = -1;
   cell.ceiling_tex = -1;
   cell.sprite = -1;
+  cell.door = -1;
   cell.explored = false;
   p->tiles[c] = cell;
   p->defined[c] = true;
@@ -192,6 +200,22 @@ static int    parse_sprite(t_parser *p, char **words, int nb_words)
 }
 
 /*
+** Base tile of a derived tile, which must be a floor, or -1 after printing
+** an error.
+*/
+static int    floor_tile(t_parser *p, const char *word)
+{
+  int         base;
+
+  base = (unsigned char)word[0];
+  if (word[1] != '\0' || base >= NB_TILE_CHARS || !p->defined[base])
+    return (parse_error(p, "unknown tile '%s'", word));
+  if (p->tiles[base].type != CELL_FLOOR)
+    return (parse_error(p, "tile '%c' is not a floor", base));
+  return (base);
+}
+
+/*
 ** A tile made of an existing floor tile with a sprite in its center.
 */
 static int    parse_prop(t_parser *p, char **words, int nb_words)
@@ -205,18 +229,47 @@ static int    parse_prop(t_parser *p, char **words, int nb_words)
   c = tile_char(p, words[1]);
   if (c < 0)
     return (-1);
-  base = (unsigned char)words[2][0];
-  if (words[2][1] != '\0' || base >= NB_TILE_CHARS || !p->defined[base])
-    return (parse_error(p, "unknown tile '%s'", words[2]));
+  base = floor_tile(p, words[2]);
+  if (base < 0)
+    return (-1);
   cell = p->tiles[base];
-  if (cell.type != CELL_FLOOR)
-    return (parse_error(p, "tile '%c' is not a floor", base));
   cell.sprite = -1;
   for (int i = 0; i < p->level->nb_sprites; i++)
     if (SDL_strcmp(p->sprite_names[i], words[3]) == 0)
       cell.sprite = i;
   if (cell.sprite < 0)
     return (parse_error(p, "unknown sprite '%s'", words[3]));
+  p->tiles[c] = cell;
+  p->defined[c] = true;
+  return (0);
+}
+
+/*
+** A door: a floor tile without sprite, with a panel across the cell. The
+** panel's texture is kept in wall_tex[0] until collect_doors makes the
+** door.
+*/
+static int    parse_door(t_parser *p, char **words, int nb_words)
+{
+  t_cell      cell;
+  int         c;
+  int         base;
+
+  if (nb_words != 4)
+    return (parse_error(p, "usage: door <char> <tile> <texture>"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  base = floor_tile(p, words[2]);
+  if (base < 0)
+    return (-1);
+  cell = p->tiles[base];
+  if (cell.sprite >= 0)
+    return (parse_error(p, "a door cannot stand on a sprite"));
+  cell.type = CELL_DOOR;
+  cell.wall_tex[0] = find_texture(p, words[3]);
+  if (cell.wall_tex[0] < 0)
+    return (-1);
   p->tiles[c] = cell;
   p->defined[c] = true;
   return (0);
@@ -272,6 +325,7 @@ static int    parse_grid(t_parser *p, char **rows, int nb_rows, int first_line)
 
   level = p->level;
   p->line = first_line;
+  p->map_line = first_line;
   if (nb_rows == 0)
     return (parse_error(p, "the map is empty"));
   level->size_x = nb_rows;
@@ -329,6 +383,8 @@ static int    parse_directive(t_parser *p, char **words, int nb_words)
     return (parse_sprite(p, words, nb_words));
   if (SDL_strcmp(words[0], "prop") == 0)
     return (parse_prop(p, words, nb_words));
+  if (SDL_strcmp(words[0], "door") == 0)
+    return (parse_door(p, words, nb_words));
   if (SDL_strcmp(words[0], "start") == 0)
     return (parse_start(p, words, nb_words));
   return (parse_error(p, "unknown directive '%s'", words[0]));
@@ -405,6 +461,74 @@ static int    collect_props(t_parser *p)
 }
 
 /*
+** Whether cell (x, y) is a wall of the level.
+*/
+static bool   is_wall(const t_level *level, int x, int y)
+{
+  const t_cell *cell;
+
+  cell = level_cell(level, x, y);
+  return (cell && cell->type == CELL_WALL);
+}
+
+/*
+** Makes a closed door of the door cell (x, y). The way through it follows
+** the axis along which it is not walled in: walls east and west (y - 1 and
+** y + 1) make a way along x, walls north and south one along y.
+*/
+static int    make_door(t_parser *p, int x, int y)
+{
+  t_level     *level;
+  t_cell      *cell;
+  t_door      *door;
+  bool        walls_y;
+  bool        walls_x;
+
+  level = p->level;
+  p->line = p->map_line + x;
+  walls_y = is_wall(level, x, y - 1) && is_wall(level, x, y + 1);
+  walls_x = is_wall(level, x - 1, y) && is_wall(level, x + 1, y);
+  if (walls_x == walls_y)
+    return (parse_error(p, "the door at (%d, %d) must stand between two "
+                        "walls on opposite sides, and only two", x, y));
+  cell = level_cell(level, x, y);
+  door = &level->doors[level->nb_doors];
+  SDL_zerop(door);
+  door->x = x;
+  door->y = y;
+  door->axis = walls_y ? 0 : 1;
+  door->tex = cell->wall_tex[0];
+  cell->wall_tex[0] = -1;
+  cell->door = level->nb_doors++;
+  return (0);
+}
+
+/*
+** Makes the doors of the door cells, all closed.
+*/
+static int    collect_doors(t_parser *p)
+{
+  t_level     *level;
+  int         n;
+
+  level = p->level;
+  n = 0;
+  for (int i = 0; i < level->size_x * level->size_y; i++)
+    n += (level->cells[i].type == CELL_DOOR);
+  if (n == 0)
+    return (0);
+  level->doors = SDL_malloc((size_t)n * sizeof(t_door));
+  if (!level->doors)
+    return (parse_error(p, "out of memory"));
+  for (int x = 0; x < level->size_x; x++)
+    for (int y = 0; y < level->size_y; y++)
+      if (level_cell(level, x, y)->type == CELL_DOOR
+          && make_door(p, x, y) != 0)
+        return (-1);
+  return (0);
+}
+
+/*
 ** Checks the start cell once the grid is read: a floor of the map that no
 ** solid sprite blocks.
 */
@@ -440,7 +564,7 @@ static int    parse_lines(t_parser *p, char **lines, int nb_lines)
     if (SDL_strcmp(words[0], "map") == 0 && nb_words == 1)
     {
       if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0
-          || check_start(p) != 0)
+          || check_start(p) != 0 || collect_doors(p) != 0)
         return (-1);
       return (collect_props(p));
     }
@@ -531,4 +655,7 @@ void          free_level(t_level *level)
   SDL_free(level->props);
   level->props = NULL;
   level->nb_props = 0;
+  SDL_free(level->doors);
+  level->doors = NULL;
+  level->nb_doors = 0;
 }

@@ -11,14 +11,16 @@ SRC		=	./src/main.c	\
 			./src/hud.c		\
 			./src/level.c	\
 			./src/render.c	\
-			./src/sprite.c
+			./src/sprite.c	\
+			./src/mechanism.c
 
 TEST_SRC	=	./tests/main.c			\
 				./tests/test_level.c	\
 				./tests/test_player.c	\
 				./tests/test_color.c	\
 				./tests/test_hud.c		\
-				./tests/test_render.c
+				./tests/test_render.c	\
+				./tests/test_mechanism.c
 
 ## The binaries stay in the repository root: the level and the images are
 ## loaded relative to the executable's directory.

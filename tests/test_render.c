@@ -68,11 +68,12 @@ static void   test_smoke(void)
 }
 
 /*
-** Renders the level's start view with and without its props and returns
-** whether the buffers differ; *center tells whether the middle column
-** differs.
+** Renders the level's start view with and without its props, its doors
+** open by door_open, and returns whether the buffers differ; *center tells
+** whether the middle column differs.
 */
-static bool   props_change_view(const char *text, bool *center)
+static bool   props_change_view(const char *text, double door_open,
+                                bool *center)
 {
   t_game      game;
   Uint32      *without;
@@ -87,6 +88,8 @@ static bool   props_change_view(const char *text, bool *center)
     check_failed(__FILE__, __LINE__, "the render level does not load");
   else
   {
+    for (int i = 0; i < game.level.nb_doors; i++)
+      game.level.doors[i].open = door_open;
     nb_props = game.level.nb_props;
     game.level.nb_props = 0;
     render_scene(&game);
@@ -110,7 +113,8 @@ static bool   props_change_view(const char *text, bool *center)
 ** The z-buffer, with two sprites straight ahead of the player at (4, 2),
 ** looking north: a barrel in the open is drawn in the middle of the view,
 ** a pillar right behind a wall is hidden entirely (the pillar's image is
-** narrower than the wall in front of it).
+** narrower than the wall in front of it). A barrel behind a door is hidden
+** while it is closed, and seen through it once it is open.
 */
 static void   test_zbuffer(void)
 {
@@ -119,18 +123,25 @@ static void   test_zbuffer(void)
     "floor . f f\nwall 1 w\n"
     "sprite pillar pics/sprites/pillar.png solid\n"
     "sprite barrel pics/sprites/barrel.png solid\n"
-    "prop P . pillar\nprop B . barrel\nstart 4 2 n\nmap\n";
+    "prop P . pillar\nprop B . barrel\ntexture d pics/door.png\n"
+    "door D . d\nstart 4 2 n\nmap\n";
   char        *text;
   bool        center;
 
   if (SDL_asprintf(&text, "%s11111\n1...1\n1.B.1\n1...1\n1...1\n11111\n", head) < 0)
     return;
-  CHECK(props_change_view(text, &center));
+  CHECK(props_change_view(text, 0, &center));
   CHECK(center);
   SDL_free(text);
   if (SDL_asprintf(&text, "%s11111\n1.P.1\n1.1.1\n1...1\n1...1\n11111\n", head) < 0)
     return;
-  CHECK(!props_change_view(text, &center));
+  CHECK(!props_change_view(text, 0, &center));
+  SDL_free(text);
+  if (SDL_asprintf(&text, "%s11111\n1.B.1\n11D11\n1...1\n1...1\n11111\n", head) < 0)
+    return;
+  CHECK(!props_change_view(text, 0, &center));
+  CHECK(props_change_view(text, 1, &center));
+  CHECK(center);
   SDL_free(text);
 }
 

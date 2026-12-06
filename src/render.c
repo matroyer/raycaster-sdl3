@@ -54,14 +54,56 @@ static int    hit_face(const t_ray *ray)
 }
 
 /*
-** Walks the grid until the ray enters a wall cell, and picks the texture of
-** the face it hits. Stops with hit = false when it leaves the level, which
-** need not have a solid border.
+** The ray just entered the door cell of door. The panel lies across the
+** middle of the cell, along the line map + 0.5 of the door's axis, so a ray
+** that came in through a side of that axis meets it half a cell further,
+** at mid, unless it leaves through another side first. The part of the
+** panel from 0 to open along it has slid aside: the ray goes through it.
+** Rays can only come in through the other axis from the walls around the
+** door, which stopped them already. On a hit, tex_shift moves the
+** texture with the panel.
 */
-static void   perform_dda(const t_level *level, t_ray *ray)
+static bool   hit_door(const t_player *player, const t_door *door, t_ray *ray)
+{
+  double      mid;
+  double      along;
+
+  if (ray->side != door->axis)
+    return (false);
+  if (door->axis == 0)
+  {
+    mid = ray->side_dist_x - ray->delta_dist_x / 2;
+    if (mid > ray->side_dist_y)
+      return (false);
+    along = player->pos_y + mid * ray->dir_y;
+  }
+  else
+  {
+    mid = ray->side_dist_y - ray->delta_dist_y / 2;
+    if (mid > ray->side_dist_x)
+      return (false);
+    along = player->pos_x + mid * ray->dir_x;
+  }
+  if (along - floor(along) < door->open)
+    return (false);
+  ray->perp_wall_dist = mid;
+  ray->tex = door->tex;
+  ray->tex_shift = door->open;
+  return (true);
+}
+
+/*
+** Walks the grid until the ray enters a wall cell, or meets the panel of a
+** door, and picks the texture of the face it hits and its distance along
+** the view direction. Stops with hit = false when it leaves the level,
+** which need not have a solid border.
+*/
+static void   perform_dda(const t_level *level, const t_player *player,
+                          t_ray *ray)
 {
   const t_cell *cell;
 
+  ray->tex_shift = 0;
   while (true)
   {
     if (ray->side_dist_x < ray->side_dist_y)
@@ -82,10 +124,21 @@ static void   perform_dda(const t_level *level, t_ray *ray)
       ray->hit = false;
       return;
     }
+    ray->face = hit_face(ray);
+    if (cell->type == CELL_DOOR
+        && hit_door(player, &level->doors[cell->door], ray))
+    {
+      ray->hit = true;
+      return;
+    }
     if (cell->type == CELL_WALL)
     {
       ray->hit = true;
-      ray->tex = cell->wall_tex[hit_face(ray)];
+      ray->tex = cell->wall_tex[ray->face];
+      if (ray->side == 0)
+        ray->perp_wall_dist = ray->side_dist_x - ray->delta_dist_x;
+      else
+        ray->perp_wall_dist = ray->side_dist_y - ray->delta_dist_y;
       return;
     }
   }
@@ -93,10 +146,6 @@ static void   perform_dda(const t_level *level, t_ray *ray)
 
 static void   calc_wall_height(t_ray *ray)
 {
-  if (ray->side == 0)
-    ray->perp_wall_dist = ray->side_dist_x - ray->delta_dist_x;
-  else
-    ray->perp_wall_dist = ray->side_dist_y - ray->delta_dist_y;
   if (ray->perp_wall_dist < MIN_WALL_DIST)
     ray->perp_wall_dist = MIN_WALL_DIST;
   ray->line_height = (int)(WIN_Y / ray->perp_wall_dist);
@@ -117,7 +166,7 @@ static int    calc_tex_x(const t_player *player, const t_ray *ray)
     wall_x = player->pos_y + ray->perp_wall_dist * ray->dir_y;
   else
     wall_x = player->pos_x + ray->perp_wall_dist * ray->dir_x;
-  wall_x -= floor(wall_x);
+  wall_x -= floor(wall_x) + ray->tex_shift;
   tex_x = (int)(wall_x * TEX_W);
   if (tex_x >= TEX_W)
     tex_x = TEX_W - 1;
@@ -187,7 +236,8 @@ static void   draw_vert_line(t_sdl *sdl, const t_player *player,
 ** The mip level is picked per row from the texel step along the row and the
 ** one between rows (see mip_level). The position on the map is walked in
 ** 32.32 fixed point; each pixel takes the floor and ceiling textures of the
-** cell it falls in, and is black outside the level. Over a wall cell it
+** cell it falls in (a floor or a door cell), and is black outside the
+** level. Over a wall cell it
 ** keeps the textures of the last floor cell of the row (at first, the
 ** player's): such pixels are hidden by the walls, except where rounding
 ** leaves one at the foot or the top of a wall.
@@ -238,7 +288,7 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
     {
       cell = (wx < 0 || wy < 0) ? NULL
         : level_cell(level, (int)(wx >> FIX_SHIFT), (int)(wy >> FIX_SHIFT));
-      if (cell && cell->type == CELL_FLOOR)
+      if (cell && cell->floor_tex >= 0)
         last_floor = cell;
       if (cell)
       {
@@ -259,6 +309,19 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
 }
 
 /*
+** Casts the ray of screen column x: where it hits and, if it does, the
+** span of the column its wall or door covers.
+*/
+void          cast_column(const t_level *level, const t_player *player,
+                          t_ray *ray, int x)
+{
+  init_ray(player, ray, x);
+  perform_dda(level, player, ray);
+  if (ray->hit)
+    calc_wall_height(ray);
+}
+
+/*
 ** Draws the 3D view into the buffer: the floor and ceiling fill every
 ** pixel, then one ray per column draws the walls over them. Columns whose
 ** ray leaves the level keep the floor and ceiling, black past the edge.
@@ -273,12 +336,10 @@ void          render_scene(t_game *game)
   draw_floor_ceiling(&game->sdl, &game->level, &game->player);
   for (int x = 0; x < WIN_X; x++)
   {
-    init_ray(&game->player, &ray, x);
-    perform_dda(&game->level, &ray);
+    cast_column(&game->level, &game->player, &ray, x);
     zbuffer[x] = INFINITY;
     if (!ray.hit)
       continue;
-    calc_wall_height(&ray);
     zbuffer[x] = ray.perp_wall_dist;
     draw_vert_line(&game->sdl, &game->player, &ray, x);
   }

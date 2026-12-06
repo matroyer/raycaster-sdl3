@@ -12,7 +12,8 @@ static const char *g_minimap_files[NB_MINIMAP_ICONS] =
   [MINIMAP_WALL] = "pics/minimap/wall.png",
   [MINIMAP_FLOOR] = "pics/minimap/floor.png",
   [MINIMAP_PLAYER] = "pics/minimap/party_marker.png",
-  [MINIMAP_UNEXPLORED] = "pics/minimap/unexplored.png"
+  [MINIMAP_UNEXPLORED] = "pics/minimap/unexplored.png",
+  [MINIMAP_DOOR] = "pics/minimap/door.png"
 };
 
 /*

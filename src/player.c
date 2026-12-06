@@ -22,7 +22,7 @@ static const int g_step_y[4] = {0, 1, 0, -1};
 
 /*
 ** Facing of the step taken by a move action: forward, back, or to the
-** left or right of the current facing. -1 for the turn actions.
+** left or right of the current facing. -1 for the other actions.
 */
 static int    step_facing(const t_player *player, int action)
 {
@@ -89,32 +89,46 @@ void          init_player(t_player *player, t_level *level)
 
 /*
 ** Turns are always possible. A step is possible if the target cell is a
-** floor inside the level. Checked against the target of the current
-** animation, if any.
+** floor inside the level that no solid sprite blocks, or a door that is
+** fully open. Using needs something to use in front (see mechanism.c).
+** Checked against the target of the current animation, if any.
 */
 int           player_can(const t_player *player, const t_level *level, int action)
 {
   const t_cell *target;
   int         f;
 
+  if (action == ACT_USE)
+    return (front_door(player, level) != NULL);
   f = step_facing(player, action);
   if (f < 0)
     return (action == ACT_TURN_LEFT || action == ACT_TURN_RIGHT);
   target = level_cell(level, player->cell_x + g_step_x[f],
                       player->cell_y + g_step_y[f]);
+  if (target && target->type == CELL_DOOR)
+    return (door_passable(&level->doors[target->door]));
   return (target && target->type == CELL_FLOOR
           && (target->sprite < 0 || !level->sprite_solid[target->sprite]));
 }
 
 /*
 ** Starts action at time start, from the cell center the player stands on.
-** A step that is not possible starts a bump towards it.
+** A step that is not possible starts a bump towards it. Using toggles the
+** door in front, at once, without an animation.
 */
 static void   start_action(t_player *player, t_level *level, int action,
                            Uint64 start)
 {
+  t_door      *door;
   int         f;
 
+  if (action == ACT_USE)
+  {
+    door = front_door(player, level);
+    if (door)
+      toggle_door(level, door, player, start);
+    return;
+  }
   f = step_facing(player, action);
   player->from_x = player->pos_x;
   player->from_y = player->pos_y;

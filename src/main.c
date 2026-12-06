@@ -77,7 +77,8 @@ void          render_frame(t_sdl *sdl)
 ** Keys for the player actions, the usual dungeon crawler layout: W / S
 ** step forward and back, A / D strafe, Q / E turn. They are read by
 ** position, so on AZERTY they are Z / S, Q / D and A / E. The arrows also
-** step forward and back and turn. -1 for other keys.
+** step forward and back and turn. Space uses what is in front. -1 for
+** other keys.
 */
 static int    key_action(SDL_KeyboardEvent *key)
 {
@@ -93,32 +94,65 @@ static int    key_action(SDL_KeyboardEvent *key)
     return (ACT_STRAFE_LEFT);
   if (key->scancode == SDL_SCANCODE_D)
     return (ACT_STRAFE_RIGHT);
+  if (key->key == SDLK_SPACE)
+    return (ACT_USE);
   return (-1);
 }
 
 /*
-** HUD button under the mouse position (x, y), in window coordinates. The
-** buffer is stretched over the whole window, so the position is scaled to
-** buffer pixels in case the window is not WIN_X x WIN_Y (a window manager
-** may resize it).
+** Scales the mouse position (x, y), in window coordinates, to buffer
+** pixels: the buffer is stretched over the whole window, which may not be
+** WIN_X x WIN_Y (a window manager may resize it).
 */
-static int    mouse_button_at(t_sdl *sdl, float x, float y)
+static void   mouse_to_buffer(t_sdl *sdl, float *x, float *y)
 {
   int         w;
   int         h;
 
   if (SDL_GetWindowSize(sdl->window, &w, &h) && w > 0 && h > 0)
   {
-    x = x * WIN_X / w;
-    y = y * WIN_Y / h;
+    *x = *x * WIN_X / w;
+    *y = *y * WIN_Y / h;
   }
+}
+
+static int    mouse_button_at(t_sdl *sdl, float x, float y)
+{
+  mouse_to_buffer(sdl, &x, &y);
   return (hud_button_at(x, y));
+}
+
+/*
+** Whether the buffer point (x, y) is on the minimap, which covers the 3D
+** view under it (the full screen map covers it all).
+*/
+static bool   on_minimap(t_sdl *sdl, float x, float y)
+{
+  if (sdl->map_open)
+    return (true);
+  return (x >= WIN_X - MINIMAP_MARGIN - MINIMAP_SIZE && x < WIN_X - MINIMAP_MARGIN
+          && y >= MINIMAP_MARGIN && y < MINIMAP_MARGIN + MINIMAP_SIZE);
+}
+
+/*
+** A click in the 3D view, at the window point (x, y), on what is in front
+** of the player (a door) uses it. Clicks on the HUD and the maps are not
+** in the view.
+*/
+static void   click_view(t_game *game, float x, float y)
+{
+  mouse_to_buffer(&game->sdl, &x, &y);
+  if (hud_button_at(x, y) >= 0 || on_minimap(&game->sdl, x, y))
+    return;
+  if (view_use_at(&game->level, &game->player, x, y))
+    player_action(&game->player, &game->level, ACT_USE);
 }
 
 /*
 ** HUD buttons act like usual buttons: the action runs when the left mouse
 ** button is released over the button it was pressed on, unless the button
-** is disabled (no bump against a wall from a click).
+** is disabled (no bump against a wall from a click). A click released
+** where it was pressed outside the buttons is a click in the 3D view.
 */
 static void   handle_mouse(t_game *game, SDL_Event *event)
 {
@@ -144,6 +178,8 @@ static void   handle_mouse(t_game *game, SDL_Event *event)
     if (button >= 0 && button == sdl->hud_pressed
         && player_can(&game->player, &game->level, button))
       player_action(&game->player, &game->level, button);
+    else if (button < 0 && sdl->hud_pressed < 0)
+      click_view(game, event->button.x, event->button.y);
     sdl->hud_pressed = -1;
   }
 }
@@ -195,6 +231,7 @@ void          raycaster(t_game *game)
   while (!done)
   {
     update_player(&game->player, &game->level);
+    update_doors(&game->level, SDL_GetTicksNS());
     render_scene(game);
     if (game->sdl.map_open)
       draw_full_map(game);

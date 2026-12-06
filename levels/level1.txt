@@ -3,8 +3,9 @@
 # Format (see src/level.c): texture <name> <png>, floor <char> <floor>
 # <ceiling>, wall <char> <texture> or wall <char> <n> <e> <s> <w>,
 # sprite <name> <png> [solid] [icon <png>], prop <char> <floor tile> <sprite>,
-# start <x> <y> <n|e|s|w>, then map and the grid. Each line of the grid is
-# a row of the map, north at the top, like on the minimap.
+# door <char> <floor tile> <texture>, start <x> <y> <n|e|s|w>, then map and
+# the grid. Each line of the grid is a row of the map, north at the top,
+# like on the minimap.
 
 texture concrete    pics/concrete_wall.png
 texture bricks      pics/bricks_orange.png
@@ -13,6 +14,7 @@ texture stones      pics/stones.png
 texture grass       pics/grass.png
 texture cobbles     pics/cobblestones.png
 texture wood        pics/wood.png
+texture door        pics/door.png
 
 floor . cobbles wood
 wall  1 concrete
@@ -29,6 +31,8 @@ prop  P . pillar
 prop  B . barrel
 prop  p . plant
 
+door  D . door
+
 start 22 12 n
 
 map
@@ -40,7 +44,7 @@ map
 1.....2...2............1
 1.....2...2....3...3...1
 1.....2...2............1
-1.....22.22....3.3.3...1
+1.....22D22....3.3.3...1
 1....P..p..P...........1
 1......................1
 1......................1

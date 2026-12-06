@@ -53,7 +53,8 @@ int           main(void)
     {"player", test_player},
     {"color", test_color},
     {"hud", test_hud},
-    {"render", test_render}
+    {"render", test_render},
+    {"mechanism", test_mechanism}
   };
   int         failures;
 
@@ -61,7 +62,7 @@ int           main(void)
   {
     failures = g_failures;
     suites[i].run();
-    printf("%-8s %s\n", suites[i].name,
+    printf("%-10s %s\n", suites[i].name,
            g_failures == failures ? "ok" : "FAILED");
   }
   printf("%d checks, %d failed\n", g_checks, g_failures);
