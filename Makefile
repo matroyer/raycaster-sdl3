@@ -13,37 +13,75 @@ SRC		=	./src/main.c	\
 			./src/render.c	\
 			./src/sprite.c
 
-NAME	=	raycaster
+TEST_SRC	=	./tests/main.c			\
+				./tests/test_level.c	\
+				./tests/test_player.c	\
+				./tests/test_color.c	\
+				./tests/test_hud.c		\
+				./tests/test_render.c
+
+## The binaries stay in the repository root: the level and the images are
+## loaded relative to the executable's directory.
+NAME		=	raycaster
+DEBUG_NAME	=	raycaster_debug
+TEST_NAME	=	raycaster_tests
 
 CC		=	gcc
 
 RM		=	rm -f
 
-OBJ		=	$(SRC:.c=.o)
+## Each build keeps its objects (and their .d dependency files) apart
+BUILD	=	./build
+REL_OBJ	=	$(SRC:./%.c=$(BUILD)/release/%.o)
+DBG_OBJ	=	$(SRC:./%.c=$(BUILD)/debug/%.o)
+TST_OBJ	=	$(filter-out $(BUILD)/test/src/main.o,$(SRC:./%.c=$(BUILD)/test/%.o)) \
+			$(TEST_SRC:./%.c=$(BUILD)/test/%.o)
 
-CFLAGS	=	-O2 -W -Wall -Wextra -Werror
+CFLAGS	=	-W -Wall -Wextra -Werror -MMD -MP
 CFLAGS	+=	-I./hds/
+
+REL_FLAGS	=	-O2
+ASAN_FLAGS	=	-g -O1 -fsanitize=address -fno-omit-frame-pointer
 
 LDLIBS	=	-lSDL3 -lm
 
 all		:	$(NAME)
 
-$(OBJ)		:	./hds/raycaster.h
+$(NAME)	:	$(REL_OBJ)
+			$(CC) -o $@ $^ $(LDLIBS)
 
-$(NAME)	:	$(OBJ)
-			$(CC) $(LDFLAGS) -o $(NAME) $(OBJ) $(LDLIBS)
+$(DEBUG_NAME)	:	$(DBG_OBJ)
+					$(CC) -fsanitize=address -o $@ $^ $(LDLIBS)
+
+$(TEST_NAME)	:	$(TST_OBJ)
+					$(CC) -fsanitize=address -o $@ $^ $(LDLIBS)
+
+$(BUILD)/release/%.o	:	%.c
+							@mkdir -p $(@D)
+							$(CC) $(CFLAGS) $(REL_FLAGS) -c -o $@ $<
+
+$(BUILD)/debug/%.o	:	%.c
+						@mkdir -p $(@D)
+						$(CC) $(CFLAGS) $(ASAN_FLAGS) -c -o $@ $<
+
+$(BUILD)/test/%.o	:	%.c
+						@mkdir -p $(@D)
+						$(CC) $(CFLAGS) $(ASAN_FLAGS) -I./tests/ -c -o $@ $<
+
+debug	:	$(DEBUG_NAME)
+
+test	:	$(TEST_NAME)
+			./$(TEST_NAME)
 
 clean	:
-			$(RM) $(OBJ)
+			$(RM) -r $(BUILD)
 
 fclean	:	clean
-			$(RM) $(NAME)
+			$(RM) $(NAME) $(DEBUG_NAME) $(TEST_NAME)
 
-re		:	fclean all
+re		:	fclean
+			$(MAKE) all
 
-debug	:	CFLAGS	+=	-g -O1 -fsanitize=address -fno-omit-frame-pointer
-debug	:	LDFLAGS	+=	-fsanitize=address
-debug	:	fclean
-			$(CC) $(CFLAGS) $(LDFLAGS) -o $(NAME) $(SRC) $(LDLIBS)
+-include $(REL_OBJ:.o=.d) $(DBG_OBJ:.o=.d) $(TST_OBJ:.o=.d)
 
-.PHONY	:	all clean fclean re debug
+.PHONY	:	all debug test clean fclean re
