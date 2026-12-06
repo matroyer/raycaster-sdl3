@@ -114,7 +114,11 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define MINIMAP_PLAYER    2
 #define MINIMAP_UNEXPLORED 3
 #define MINIMAP_DOOR      4
-#define NB_MINIMAP_ICONS  5
+#define MINIMAP_DOOR_LOCKED 5
+#define MINIMAP_DOOR_SECRET 6
+#define MINIMAP_LEVER     7
+#define MINIMAP_PLATE     8
+#define NB_MINIMAP_ICONS  9
 // Full screen map (M or Tab): the whole level, centered, at least
 // FULLMAP_MARGIN pixels from the window edges
 #define FULLMAP_MARGIN    32
@@ -206,6 +210,7 @@ typedef struct      s_sdl
   Uint32          *hud_icons;
   int             hud_hover;
   int             hud_pressed;
+  bool            view_pressed;
   bool            map_open;
 } t_sdl;
 

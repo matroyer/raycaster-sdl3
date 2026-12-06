@@ -172,6 +172,7 @@ static void   test_errors(void)
     "lever L t t\nsecret S L .\nstart 0 0 n\nmap\n.\n",
     "secret S . .\nstart 0 0 n\nmap\n.\n",
     "secret S 1 1\nstart 0 0 n\nmap\n.\n",
+    "secret S 1 p\nstart 0 0 n\nmap\n.\n",
     "teleport T P\nstart 0 0 n\nmap\n.\n",
     "teleport T .\nstart 0 0 n\nmap\nT.\n",
     "teleport T .\nlink 0 0 0 1\nlink 0 0 0 1\nstart 0 0 n\nmap\nT.\n",

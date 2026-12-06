@@ -13,7 +13,11 @@ static const char *g_minimap_files[NB_MINIMAP_ICONS] =
   [MINIMAP_FLOOR] = "pics/minimap/floor.png",
   [MINIMAP_PLAYER] = "pics/minimap/party_marker.png",
   [MINIMAP_UNEXPLORED] = "pics/minimap/unexplored.png",
-  [MINIMAP_DOOR] = "pics/minimap/door.png"
+  [MINIMAP_DOOR] = "pics/minimap/door.png",
+  [MINIMAP_DOOR_LOCKED] = "pics/minimap/door_locked.png",
+  [MINIMAP_DOOR_SECRET] = "pics/minimap/door_secret.png",
+  [MINIMAP_LEVER] = "pics/minimap/lever.png",
+  [MINIMAP_PLATE] = "pics/minimap/pressure_plate.png"
 };
 
 /*

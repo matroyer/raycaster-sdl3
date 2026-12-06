@@ -13,14 +13,36 @@ _Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
                "the rotated player icon does not fit in the minimap");
 
 /*
+** Icon of the mechanism of a cell, or NULL: a lever, a pressure plate, the
+** passage of a secret wall once opened (closed, it must look like a wall).
+*/
+static const Uint32 *mech_icon(const t_game *game, const t_cell *cell)
+{
+  const t_mech *mech;
+
+  if (cell->mech < 0)
+    return (NULL);
+  mech = &game->level.mechs[cell->mech];
+  if (mech->type == MECH_LEVER)
+    return (game->sdl.minimap_icons[MINIMAP_LEVER]);
+  if (mech->type == MECH_PLATE)
+    return (game->sdl.minimap_icons[MINIMAP_PLATE]);
+  if (mech->type == MECH_SECRET && mech->on)
+    return (game->sdl.minimap_icons[MINIMAP_DOOR_SECRET]);
+  return (NULL);
+}
+
+/*
 ** Icon of cell (x, y): cells not explored yet, and everything outside the
 ** level, show the unexplored icon, so the level's edge is not given away.
-** A floor cell with a sprite shows the sprite's icon if it has one, a door
-** cell the door icon.
+** A floor cell with a sprite shows the sprite's icon if it has one (stairs
+** and teleporters have one, set by the level). Then come the mechanisms
+** and the doors, a locked one if levers or plates drive it.
 */
 static const Uint32 *cell_icon(t_game *game, int x, int y)
 {
   const t_cell *cell;
+  const Uint32 *icon;
 
   cell = level_cell(&game->level, x, y);
   if (!cell || !cell->explored)
@@ -28,10 +50,14 @@ static const Uint32 *cell_icon(t_game *game, int x, int y)
   if (cell->type == CELL_FLOOR && cell->sprite >= 0
       && game->sdl.sprite_tex[cell->sprite].icon)
     return (game->sdl.sprite_tex[cell->sprite].icon);
+  icon = mech_icon(game, cell);
+  if (icon)
+    return (icon);
   if (cell->type == CELL_FLOOR)
     return (game->sdl.minimap_icons[MINIMAP_FLOOR]);
   if (cell->type == CELL_DOOR)
-    return (game->sdl.minimap_icons[MINIMAP_DOOR]);
+    return (game->sdl.minimap_icons[game->level.doors[cell->door].linked
+            ? MINIMAP_DOOR_LOCKED : MINIMAP_DOOR]);
   return (game->sdl.minimap_icons[MINIMAP_WALL]);
 }
 

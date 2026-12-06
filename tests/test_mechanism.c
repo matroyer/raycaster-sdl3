@@ -199,7 +199,8 @@ static void   test_plate(t_level *level, t_player *player)
   CHECK_INT(secret->type, CELL_WALL);
   finish_animation(player, level);
   CHECK_INT(secret->type, CELL_FLOOR);
-  CHECK_INT(secret->mech, -1);
+  CHECK_INT(level->mechs[secret->mech].type, MECH_SECRET);
+  CHECK(level->mechs[secret->mech].on);
   CHECK(player_can(player, level, ACT_STRAFE_RIGHT));
   player_action(player, level, ACT_TURN_LEFT);
   finish_animation(player, level);

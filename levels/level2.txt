@@ -13,7 +13,7 @@ wall  1 stones
 wall  2 concrete
 
 sprite pillar pics/sprites/pillar.png solid icon pics/minimap/pillar.png
-sprite arch   pics/sprites/stairs.png icon pics/minimap/stairs.png
+sprite arch   pics/sprites/stairs.png icon pics/minimap/stairs_up.png
 
 prop  P . pillar
 prop  a . arch

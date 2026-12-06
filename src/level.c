@@ -34,7 +34,8 @@
 **   plate <char> <tile>             a floor tile that toggles its targets
 **                                   each time the player steps on it
 **   secret <char> <wall> <floor>    a wall tile that opens for good into
-**                                   the floor tile when a target
+**                                   the floor tile (without sprite) when
+**                                   a target
 **   teleport <char> <tile>          a floor tile that sends the player to
 **                                   its destination
 **   stairs <char> <tile> <level> <x> <y> <n|e|s|w>
@@ -407,6 +408,8 @@ static int    parse_secret(t_parser *p, char **words, int nb_words)
   floor = floor_tile(p, words[3]);
   if (floor < 0)
     return (-1);
+  if (p->tiles[floor].sprite >= 0)
+    return (parse_error(p, "a secret wall cannot open on a sprite"));
   define_mech(p, c, &p->tiles[wall], MECH_SECRET);
   p->tile_mechs[c].open_cell = p->tiles[floor];
   return (0);

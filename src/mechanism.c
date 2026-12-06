@@ -145,18 +145,45 @@ static void   open_secret(t_level *level, t_mech *mech)
   explored = cell->explored;
   *cell = mech->open_cell;
   cell->explored = explored;
+  cell->mech = (int)(mech - level->mechs);
+}
+
+/*
+** Whether a target of mech is a door that cannot close now, the player
+** standing in it, at the time now.
+*/
+static bool   target_blocked(t_level *level, const t_mech *mech,
+                             const t_player *player, Uint64 now)
+{
+  const t_cell *cell;
+  t_door      *door;
+
+  update_doors(level, now);
+  for (int i = 0; i < mech->nb_targets; i++)
+  {
+    cell = &level->cells[mech->targets[i]];
+    if (cell->type != CELL_DOOR)
+      continue;
+    door = &level->doors[cell->door];
+    if (door->target && player_in(player, door->x, door->y))
+      return (true);
+  }
+  return (false);
 }
 
 /*
 ** Triggers a lever (which flips and shows its other texture) or a plate:
 ** each of its targets, a door, slides the other way, or, a secret wall,
-** opens.
+** opens. Nothing happens if a door it drives cannot close on the player,
+** so the lever and its doors stay in step.
 */
 void          trigger_mech(t_level *level, t_mech *mech, const t_player *player,
                            Uint64 now)
 {
   t_cell      *cell;
 
+  if (target_blocked(level, mech, player, now))
+    return;
   if (mech->type == MECH_LEVER)
   {
     mech->on = !mech->on;

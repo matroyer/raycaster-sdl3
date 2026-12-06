@@ -135,15 +135,25 @@ static bool   on_minimap(t_sdl *sdl, float x, float y)
 }
 
 /*
+** Whether the window point (x, y) is in the 3D view: not on the HUD
+** buttons nor on the maps.
+*/
+static bool   in_view(t_sdl *sdl, float x, float y)
+{
+  mouse_to_buffer(sdl, &x, &y);
+  return (hud_button_at(x, y) < 0 && !on_minimap(sdl, x, y));
+}
+
+/*
 ** A click in the 3D view, at the window point (x, y), on what is in front
 ** of the player (a door, a lever) uses it. Clicks on the HUD and the maps are not
 ** in the view.
 */
 static void   click_view(t_game *game, float x, float y)
 {
-  mouse_to_buffer(&game->sdl, &x, &y);
-  if (hud_button_at(x, y) >= 0 || on_minimap(&game->sdl, x, y))
+  if (!in_view(&game->sdl, x, y))
     return;
+  mouse_to_buffer(&game->sdl, &x, &y);
   if (view_use_at(&game->level, &game->player, x, y))
     player_action(&game->player, &game->level, ACT_USE);
 }
@@ -170,6 +180,7 @@ static void   handle_mouse(t_game *game, SDL_Event *event)
   {
     sdl->hud_pressed = mouse_button_at(sdl, event->button.x, event->button.y);
     sdl->hud_hover = sdl->hud_pressed;
+    sdl->view_pressed = in_view(sdl, event->button.x, event->button.y);
   }
   else if (event->type == SDL_EVENT_MOUSE_BUTTON_UP)
   {
@@ -178,9 +189,10 @@ static void   handle_mouse(t_game *game, SDL_Event *event)
     if (button >= 0 && button == sdl->hud_pressed
         && player_can(&game->player, &game->level, button))
       player_action(&game->player, &game->level, button);
-    else if (button < 0 && sdl->hud_pressed < 0)
+    else if (button < 0 && sdl->hud_pressed < 0 && sdl->view_pressed)
       click_view(game, event->button.x, event->button.y);
     sdl->hud_pressed = -1;
+    sdl->view_pressed = false;
   }
 }
 
@@ -211,7 +223,7 @@ int           handle_events(t_game *game)
         continue;
       }
       action = key_action(&event.key);
-      if (action >= 0)
+      if (action >= 0 && !(action == ACT_USE && event.key.repeat))
         player_action(&game->player, &game->level, action);
     }
     else if (event.type == SDL_EVENT_MOUSE_MOTION
