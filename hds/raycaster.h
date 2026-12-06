@@ -20,9 +20,11 @@
 #define MAX_TEXTURES    32
 // Most sprite images a level can declare (see level.c and sprite.c)
 #define MAX_SPRITES     32
-// Sprites closer than SPRITE_NEAR (in cells, along the view) are not drawn,
-// so walking through a non solid one does not blow it up to infinity
+// Sprites fade out as they come closer than SPRITE_FADE (in cells, along
+// the view) and vanish at SPRITE_NEAR, so walking through a non solid one
+// does not blow it up to fill the screen. Solid ones never come that close.
 #define SPRITE_NEAR     0.2
+#define SPRITE_FADE     0.7
 // Cell types
 #define CELL_FLOOR      0
 #define CELL_WALL       1

@@ -6,10 +6,12 @@
 
 // A sprite projected on the screen: its depth along the view direction,
 // its left and top edges and its size in pixels (as doubles, so it moves
-// smoothly), and its mip chain
+// smoothly), its opacity (0..256, below 256 when it fades out up close)
+// and its mip chain
 typedef struct      s_sprite_view
 {
   double          depth;
+  Uint32          fade;
   double          left;
   double          top;
   double          width;
@@ -55,8 +57,9 @@ static void   sort_props(t_level *level, const t_player *player)
 ** point at camera_x = cam / depth lands where render.c casts that ray.
 ** The sprite is a cell tall, like a wall, and a cell wide: at depth d a
 ** cell spans WIN_X / (2 * |plane| * d) columns, |plane| being |det| as dir
-** is a unit vector perpendicular to plane. Returns false when the sprite is
-** behind the player or closer than SPRITE_NEAR.
+** is a unit vector perpendicular to plane. Between SPRITE_FADE and
+** SPRITE_NEAR its opacity falls linearly to 0. Returns false when the
+** sprite is behind the player or closer than SPRITE_NEAR.
 */
 static bool   project_prop(const t_player *player, const t_prop *prop,
                            t_sprite_view *view)
@@ -72,8 +75,12 @@ static bool   project_prop(const t_player *player, const t_prop *prop,
   if (det == 0)
     return (false);
   view->depth = (player->plane_x * sy - player->plane_y * sx) / det;
-  if (view->depth < SPRITE_NEAR)
+  if (view->depth <= SPRITE_NEAR)
     return (false);
+  view->fade = 256;
+  if (view->depth < SPRITE_FADE)
+    view->fade = (Uint32)(256 * (view->depth - SPRITE_NEAR)
+                          / (SPRITE_FADE - SPRITE_NEAR));
   cam = (player->dir_y * sx - player->dir_x * sy) / det;
   view->height = WIN_Y / view->depth;
   view->width = WIN_X / (2 * fabs(det) * view->depth);
@@ -85,7 +92,8 @@ static bool   project_prop(const t_player *player, const t_prop *prop,
 /*
 ** Draws one column of a sprite, for the screen column x, pixels sampled at
 ** their center. Transparent texels are skipped, opaque ones written, and
-** the others (antialiased edges, small mip levels) blended.
+** the others (antialiased edges, small mip levels) blended. A fading
+** sprite has its alpha scaled by view->fade, so it is always blended.
 */
 static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view,
                                  int x, int level)
@@ -93,6 +101,7 @@ static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view,
   const Uint32 *column;
   Uint32      texel;
   Uint32      shade;
+  Uint32      alpha;
   int         tex_w;
   int         tex_h;
   int         tex_x;
@@ -117,13 +126,14 @@ static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view,
     tex_y = SDL_min((int)tex_pos, tex_h - 1);
     tex_pos += step;
     texel = column[tex_y];
-    if (texel >> 24 == 0)
+    alpha = (texel >> 24) * view->fade >> 8;
+    if (alpha == 0)
       continue;
-    if (texel >> 24 == 0xFF)
+    if (alpha == 0xFF)
       sdl->buffer[y * WIN_X + x] = shade_pixel(texel, shade);
     else
       sdl->buffer[y * WIN_X + x] = blend_pixel(sdl->buffer[y * WIN_X + x],
-        shade_pixel(texel, shade) | (texel & 0xFF000000));
+        shade_pixel(texel, shade) | alpha << 24);
   }
 }
 

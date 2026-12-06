@@ -134,8 +134,77 @@ static void   test_zbuffer(void)
   SDL_free(text);
 }
 
+/*
+** Largest difference of a color channel between the views with and without
+** the props, with the player moved by back cells towards the south, and
+** the number of pixels that differ.
+*/
+static int    props_max_diff(t_game *game, double back, int *changed)
+{
+  Uint32      *without;
+  int         nb_props;
+  int         diff;
+  int         max;
+
+  max = 0;
+  *changed = 0;
+  without = SDL_malloc(WIN_X * WIN_Y * sizeof(Uint32));
+  if (!without)
+    return (-1);
+  game->player.pos_x = game->player.cell_x + 0.5 + back;
+  nb_props = game->level.nb_props;
+  game->level.nb_props = 0;
+  render_scene(game);
+  SDL_memcpy(without, game->sdl.buffer, WIN_X * WIN_Y * sizeof(Uint32));
+  game->level.nb_props = nb_props;
+  render_scene(game);
+  for (int i = 0; i < WIN_X * WIN_Y; i++)
+    for (int shift = 0; shift < 24; shift += 8)
+    {
+      diff = SDL_abs((int)((game->sdl.buffer[i] >> shift) & 0xFF)
+                 - (int)((without[i] >> shift) & 0xFF));
+      max = SDL_max(max, diff);
+      *changed += (diff != 0 && shift == 0);
+    }
+  SDL_free(without);
+  return (max);
+}
+
+/*
+** The fade of the sprites up close: a plant at (3, 2), right in front of
+** the player in (4, 2) looking north, is at depth 1 + back when the player
+** is moved back by back cells. It is drawn fully from SPRITE_FADE, faintly
+** just above SPRITE_NEAR, and not at all below.
+*/
+static void   test_fade(void)
+{
+  t_game      game;
+  int         full;
+  int         faint;
+  int         changed;
+
+  if (load_game(&game, "texture w pics/concrete_wall.png\n"
+                "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n"
+                "sprite plant pics/sprites/plant.png\nprop p . plant\n"
+                "start 4 2 n\nmap\n11111\n1...1\n1...1\n1.p.1\n1...1\n"
+                "11111\n") != 0)
+    check_failed(__FILE__, __LINE__, "the fade level does not load");
+  else
+  {
+    full = props_max_diff(&game, SPRITE_FADE - 1 + 0.01, &changed);
+    CHECK(changed > 0);
+    faint = props_max_diff(&game, SPRITE_NEAR - 1 + 0.02, &changed);
+    CHECK(changed > 0);
+    CHECK(faint * 8 < full);
+    props_max_diff(&game, SPRITE_NEAR - 1 - 0.01, &changed);
+    CHECK_INT(changed, 0);
+  }
+  free_game(&game);
+}
+
 void          test_render(void)
 {
   test_smoke();
   test_zbuffer();
+  test_fade();
 }
