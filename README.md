@@ -29,4 +29,4 @@ The player carries the light, so nearby cells are bright and distant ones fade i
 
 ## Levels
 
-The level is loaded from `levels/level1.txt`. It is a text file: it declares the textures, then the tiles (a character each, a floor with its floor and ceiling textures, or a wall with one texture or one per face), the start cell and facing, and finally the grid, north at the top. The format is described at the top of the file.
+The level is loaded from `levels/level1.txt`. It is a text file: it declares the textures and the sprite images (PNGs with transparency, some of them solid), then the tiles (a character each: a floor with its floor and ceiling textures, a wall with one texture or one per face, or a floor with a sprite standing in the middle of the cell), the start cell and facing, and finally the grid, north at the top. The format is described at the top of the file.

@@ -39,7 +39,9 @@ int           init(t_game *game)
   if (load_level(&game->level, LEVEL_FILE) != 0)
     return (-1);
   init_player(&game->player, &game->level);
-  if (load_textures(sdl, &game->level) != 0 || load_minimap_icons(sdl) != 0
+  if (load_textures(sdl, &game->level) != 0
+      || load_sprite_textures(sdl, &game->level) != 0
+      || load_minimap_icons(sdl) != 0
       || load_hud_icons(sdl) != 0)
     return (-1);
   return (0);

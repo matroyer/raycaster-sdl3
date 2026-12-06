@@ -15,6 +15,11 @@
 **                                   its floor and its ceiling
 **   wall <char> <texture>           a solid tile, the same on every face
 **   wall <char> <n> <e> <s> <w>     a solid tile, one texture per face
+**   sprite <name> <png> [solid]     a TEX_W x TEX_H image with transparency,
+**                                   drawn standing in a cell; a solid one
+**                                   blocks the way
+**   prop <char> <tile> <sprite>     a floor tile (defined above) with that
+**                                   sprite at the center of the cell
 **   start <x> <y> <n|e|s|w>         the player's cell and facing
 **   map                             the grid, on every line that follows
 **
@@ -33,6 +38,7 @@ typedef struct      s_parser
   const char      *name;
   int             line;
   char            *texture_names[MAX_TEXTURES];
+  char            *sprite_names[MAX_SPRITES];
   t_cell          tiles[NB_TILE_CHARS];
   bool            defined[NB_TILE_CHARS];
   bool            has_start;
@@ -115,6 +121,7 @@ static int    parse_floor(t_parser *p, char **words, int nb_words)
     cell.wall_tex[f] = -1;
   cell.floor_tex = find_texture(p, words[2]);
   cell.ceiling_tex = find_texture(p, words[3]);
+  cell.sprite = -1;
   cell.explored = false;
   if (cell.floor_tex < 0 || cell.ceiling_tex < 0)
     return (-1);
@@ -143,7 +150,62 @@ static int    parse_wall(t_parser *p, char **words, int nb_words)
   }
   cell.floor_tex = -1;
   cell.ceiling_tex = -1;
+  cell.sprite = -1;
   cell.explored = false;
+  p->tiles[c] = cell;
+  p->defined[c] = true;
+  return (0);
+}
+
+static int    parse_sprite(t_parser *p, char **words, int nb_words)
+{
+  t_level     *level;
+  int         i;
+
+  level = p->level;
+  if ((nb_words != 3 && nb_words != 4)
+      || (nb_words == 4 && SDL_strcmp(words[3], "solid") != 0))
+    return (parse_error(p, "usage: sprite <name> <png> [solid]"));
+  for (i = 0; i < level->nb_sprites; i++)
+    if (SDL_strcmp(p->sprite_names[i], words[1]) == 0)
+      return (parse_error(p, "sprite '%s' is already defined", words[1]));
+  if (level->nb_sprites == MAX_SPRITES)
+    return (parse_error(p, "more than %d sprites", MAX_SPRITES));
+  i = level->nb_sprites++;
+  p->sprite_names[i] = SDL_strdup(words[1]);
+  level->sprite_files[i] = SDL_strdup(words[2]);
+  level->sprite_solid[i] = (nb_words == 4);
+  if (!p->sprite_names[i] || !level->sprite_files[i])
+    return (parse_error(p, "out of memory"));
+  return (0);
+}
+
+/*
+** A tile made of an existing floor tile with a sprite in its center.
+*/
+static int    parse_prop(t_parser *p, char **words, int nb_words)
+{
+  t_cell      cell;
+  int         c;
+  int         base;
+
+  if (nb_words != 4)
+    return (parse_error(p, "usage: prop <char> <tile> <sprite>"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  base = (unsigned char)words[2][0];
+  if (words[2][1] != '\0' || base >= NB_TILE_CHARS || !p->defined[base])
+    return (parse_error(p, "unknown tile '%s'", words[2]));
+  cell = p->tiles[base];
+  if (cell.type != CELL_FLOOR)
+    return (parse_error(p, "tile '%c' is not a floor", base));
+  cell.sprite = -1;
+  for (int i = 0; i < p->level->nb_sprites; i++)
+    if (SDL_strcmp(p->sprite_names[i], words[3]) == 0)
+      cell.sprite = i;
+  if (cell.sprite < 0)
+    return (parse_error(p, "unknown sprite '%s'", words[3]));
   p->tiles[c] = cell;
   p->defined[c] = true;
   return (0);
@@ -252,6 +314,10 @@ static int    parse_directive(t_parser *p, char **words, int nb_words)
     return (parse_floor(p, words, nb_words));
   if (SDL_strcmp(words[0], "wall") == 0)
     return (parse_wall(p, words, nb_words));
+  if (SDL_strcmp(words[0], "sprite") == 0)
+    return (parse_sprite(p, words, nb_words));
+  if (SDL_strcmp(words[0], "prop") == 0)
+    return (parse_prop(p, words, nb_words));
   if (SDL_strcmp(words[0], "start") == 0)
     return (parse_start(p, words, nb_words));
   return (parse_error(p, "unknown directive '%s'", words[0]));
@@ -294,13 +360,66 @@ static char   **split_lines(char *text, int *nb_lines)
   return (lines);
 }
 
-static int    parse_lines(t_parser *p, char **lines, int nb_lines)
+/*
+** Lists the sprites placed in the grid, at the center of their cells.
+*/
+static int    collect_props(t_parser *p)
 {
   t_level     *level;
+  const t_cell *cell;
+  int         n;
+
+  level = p->level;
+  n = 0;
+  for (int i = 0; i < level->size_x * level->size_y; i++)
+    n += (level->cells[i].sprite >= 0);
+  if (n == 0)
+    return (0);
+  level->props = SDL_malloc((size_t)n * sizeof(t_prop));
+  if (!level->props)
+    return (parse_error(p, "out of memory"));
+  for (int x = 0; x < level->size_x; x++)
+    for (int y = 0; y < level->size_y; y++)
+    {
+      cell = level_cell(level, x, y);
+      if (cell->sprite < 0)
+        continue;
+      level->props[level->nb_props].x = x + 0.5;
+      level->props[level->nb_props].y = y + 0.5;
+      level->props[level->nb_props].sprite = cell->sprite;
+      level->props[level->nb_props].dist = 0;
+      level->nb_props++;
+    }
+  return (0);
+}
+
+/*
+** Checks the start cell once the grid is read: a floor of the map that no
+** solid sprite blocks.
+*/
+static int    check_start(t_parser *p)
+{
+  t_level     *level;
+  const t_cell *start;
+
+  level = p->level;
+  if (!p->has_start)
+    return (parse_error(p, "no start cell"));
+  start = level_cell(level, level->start_x, level->start_y);
+  if (!start || start->type != CELL_FLOOR)
+    return (parse_error(p, "the start cell (%d, %d) is not a floor of the "
+                        "map", level->start_x, level->start_y));
+  if (start->sprite >= 0 && level->sprite_solid[start->sprite])
+    return (parse_error(p, "the start cell (%d, %d) is blocked by a sprite",
+                        level->start_x, level->start_y));
+  return (0);
+}
+
+static int    parse_lines(t_parser *p, char **lines, int nb_lines)
+{
   char        *words[MAX_WORDS];
   int         nb_words;
 
-  level = p->level;
   for (int i = 0; i < nb_lines; i++)
   {
     p->line = i + 1;
@@ -309,15 +428,10 @@ static int    parse_lines(t_parser *p, char **lines, int nb_lines)
       continue;
     if (SDL_strcmp(words[0], "map") == 0 && nb_words == 1)
     {
-      if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0)
+      if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0
+          || check_start(p) != 0)
         return (-1);
-      if (!p->has_start)
-        return (parse_error(p, "no start cell"));
-      if (!level_cell(level, level->start_x, level->start_y)
-          || level_cell(level, level->start_x, level->start_y)->type != CELL_FLOOR)
-        return (parse_error(p, "the start cell (%d, %d) is not a floor of the "
-                            "map", level->start_x, level->start_y));
-      return (0);
+      return (collect_props(p));
     }
     if (parse_directive(p, words, nb_words) != 0)
       return (-1);
@@ -350,6 +464,8 @@ int           parse_level(t_level *level, const char *name, const char *text)
     ret = parse_lines(&p, lines, nb_lines);
   for (int i = 0; i < level->nb_textures; i++)
     SDL_free(p.texture_names[i]);
+  for (int i = 0; i < level->nb_sprites; i++)
+    SDL_free(p.sprite_names[i]);
   SDL_free(lines);
   SDL_free(copy);
   return (ret);
@@ -393,4 +509,13 @@ void          free_level(t_level *level)
     level->texture_files[i] = NULL;
   }
   level->nb_textures = 0;
+  for (int i = 0; i < level->nb_sprites; i++)
+  {
+    SDL_free(level->sprite_files[i]);
+    level->sprite_files[i] = NULL;
+  }
+  level->nb_sprites = 0;
+  SDL_free(level->props);
+  level->props = NULL;
+  level->nb_props = 0;
 }

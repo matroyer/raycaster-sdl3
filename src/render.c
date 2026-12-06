@@ -262,19 +262,25 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
 ** Draws the 3D view into the buffer: the floor and ceiling fill every
 ** pixel, then one ray per column draws the walls over them. Columns whose
 ** ray leaves the level keep the floor and ceiling, black past the edge.
+** The z-buffer keeps each column's wall distance (infinite without a wall),
+** so the sprites, drawn last, are hidden behind the walls.
 */
 void          render_scene(t_game *game)
 {
   t_ray       ray;
+  double      zbuffer[WIN_X];
 
   draw_floor_ceiling(&game->sdl, &game->level, &game->player);
   for (int x = 0; x < WIN_X; x++)
   {
     init_ray(&game->player, &ray, x);
     perform_dda(&game->level, &ray);
+    zbuffer[x] = INFINITY;
     if (!ray.hit)
       continue;
     calc_wall_height(&ray);
+    zbuffer[x] = ray.perp_wall_dist;
     draw_vert_line(&game->sdl, &game->player, &ray, x);
   }
+  draw_sprites(game, zbuffer);
 }

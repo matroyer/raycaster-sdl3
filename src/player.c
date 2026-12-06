@@ -102,7 +102,8 @@ int           player_can(const t_player *player, const t_level *level, int actio
     return (action == ACT_TURN_LEFT || action == ACT_TURN_RIGHT);
   target = level_cell(level, player->cell_x + g_step_x[f],
                       player->cell_y + g_step_y[f]);
-  return (target && target->type == CELL_FLOOR);
+  return (target && target->type == CELL_FLOOR
+          && (target->sprite < 0 || !level->sprite_solid[target->sprite]));
 }
 
 /*

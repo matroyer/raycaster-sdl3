@@ -165,6 +165,81 @@ static int    load_texture(const char *base_path, const char *file,
 }
 
 /*
+** Fills levels 1+ of a sprite's mip chain, like build_mipmaps but keeping
+** the alpha: it is the average of the 2x2 block, and the color is averaged
+** weighted by alpha, so transparent texels (whatever their color) do not
+** bleed a dark fringe around the silhouette in the small levels.
+*/
+static void   build_sprite_mipmaps(Uint32 **mip, int w, int h)
+{
+  const Uint32 *src;
+  Uint32      p;
+  Uint32      a;
+  Uint32      sum[4];
+  int         sw;
+
+  for (int l = 1; l < MIP_LEVELS; l++)
+  {
+    src = mip[l - 1];
+    sw = w >> (l - 1);
+    for (int y = 0; y < (h >> l); y++)
+      for (int x = 0; x < (w >> l); x++)
+      {
+        sum[0] = 0;
+        sum[1] = 0;
+        sum[2] = 0;
+        sum[3] = 0;
+        for (int i = 0; i < 4; i++)
+        {
+          p = src[(2 * y + i / 2) * sw + 2 * x + i % 2];
+          a = p >> 24;
+          sum[0] += a;
+          sum[1] += ((p >> 16) & 0xFF) * a;
+          sum[2] += ((p >> 8) & 0xFF) * a;
+          sum[3] += (p & 0xFF) * a;
+        }
+        p = (sum[0] + 2) / 4 << 24;
+        if (sum[0] > 0)
+          p |= (sum[1] + sum[0] / 2) / sum[0] << 16
+            | (sum[2] + sum[0] / 2) / sum[0] << 8
+            | (sum[3] + sum[0] / 2) / sum[0];
+        mip[l][y * (w >> l) + x] = p;
+      }
+  }
+}
+
+/*
+** Loads a sprite PNG, with its alpha, transposed to column-major (pixel
+** (x, y) at x * TEX_H + y) as sprites are drawn as vertical strips, with
+** its mip chain.
+*/
+static int    load_sprite(const char *base_path, const char *file,
+                          t_sprite_tex *tex)
+{
+  SDL_Surface *surface;
+  const Uint32 *row;
+
+  surface = open_png(base_path, file, SDL_PIXELFORMAT_ARGB8888, TEX_W, TEX_H);
+  if (!surface)
+    return (-1);
+  if (alloc_mipmaps(tex->mip) != 0)
+  {
+    fprintf(stderr, "Sprite allocation failed for %s\n", file);
+    SDL_DestroySurface(surface);
+    return (-1);
+  }
+  for (int y = 0; y < TEX_H; y++)
+  {
+    row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+    for (int x = 0; x < TEX_W; x++)
+      tex->mip[0][x * TEX_H + y] = row[x];
+  }
+  build_sprite_mipmaps(tex->mip, TEX_H, TEX_W);
+  SDL_DestroySurface(surface);
+  return (0);
+}
+
+/*
 ** Directory of the executable, which the level and image paths are
 ** relative to.
 */
@@ -194,6 +269,30 @@ int           load_textures(t_sdl *sdl, const t_level *level)
   sdl->nb_textures = level->nb_textures;
   for (int i = 0; i < level->nb_textures; i++)
     if (load_texture(base_path, level->texture_files[i], &sdl->textures[i]) != 0)
+      return (-1);
+  return (0);
+}
+
+/*
+** Loads every sprite image the level declares into sdl->sprite_tex, in the
+** same order, so the cells' sprite indices point into it.
+*/
+int           load_sprite_textures(t_sdl *sdl, const t_level *level)
+{
+  const char  *base_path;
+
+  if (level->nb_sprites == 0)
+    return (0);
+  base_path = get_base_path();
+  sdl->sprite_tex = SDL_calloc(level->nb_sprites, sizeof(t_sprite_tex));
+  if (!sdl->sprite_tex)
+  {
+    fprintf(stderr, "Sprite allocation failed\n");
+    return (-1);
+  }
+  sdl->nb_sprite_tex = level->nb_sprites;
+  for (int i = 0; i < level->nb_sprites; i++)
+    if (load_sprite(base_path, level->sprite_files[i], &sdl->sprite_tex[i]) != 0)
       return (-1);
   return (0);
 }
@@ -308,4 +407,11 @@ void          free_textures(t_sdl *sdl)
   SDL_free(sdl->textures);
   sdl->textures = NULL;
   sdl->nb_textures = 0;
+  for (int i = 0; i < sdl->nb_sprite_tex; i++)
+  {
+    SDL_free(sdl->sprite_tex[i].mip[0]);
+  }
+  SDL_free(sdl->sprite_tex);
+  sdl->sprite_tex = NULL;
+  sdl->nb_sprite_tex = 0;
 }

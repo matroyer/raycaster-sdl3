@@ -18,6 +18,11 @@
 #define LEVEL_FILE      "levels/level1.txt"
 // Most textures a level can declare
 #define MAX_TEXTURES    32
+// Most sprite images a level can declare (see level.c and sprite.c)
+#define MAX_SPRITES     32
+// Sprites closer than SPRITE_NEAR (in cells, along the view) are not drawn,
+// so walking through a non solid one does not blow it up to infinity
+#define SPRITE_NEAR     0.2
 // Cell types
 #define CELL_FLOOR      0
 #define CELL_WALL       1
@@ -150,6 +155,14 @@ typedef struct      s_texture
   Uint32          *flat[MIP_LEVELS];
 } t_texture;
 
+// A sprite image: its mip chain, column-major like t_texture.wall, in
+// ARGB8888 with the alpha kept. Level l is (TEX_W >> l) x (TEX_H >> l) and
+// the chain is one allocation, owned by mip[0].
+typedef struct      s_sprite_tex
+{
+  Uint32          *mip[MIP_LEVELS];
+} t_sprite_tex;
+
 typedef struct      s_sdl
 {
   SDL_Window      *window;
@@ -158,6 +171,8 @@ typedef struct      s_sdl
   Uint32          *buffer;
   t_texture       *textures;
   int             nb_textures;
+  t_sprite_tex    *sprite_tex;
+  int             nb_sprite_tex;
   Uint64          fps_time;
   int             fps_frames;
   double          fps;
@@ -171,18 +186,33 @@ typedef struct      s_sdl
 
 // One cell of the level. Textures are indices in the level's texture list:
 // a wall has one per face, a floor cell its floor and ceiling (-1 where
-// unused).
+// unused). sprite is the index of the sprite standing at the center of a
+// floor cell in the level's sprite list, or -1.
 typedef struct      s_cell
 {
   int             type;
   int             wall_tex[NB_FACES];
   int             floor_tex;
   int             ceiling_tex;
+  int             sprite;
   bool            explored;
 } t_cell;
 
+// A sprite placed in the level, at (x, y) in map coordinates (the center of
+// its cell). dist is scratch space: the squared distance to the player, set
+// by draw_sprites to sort the sprites every frame.
+typedef struct      s_prop
+{
+  double          x;
+  double          y;
+  int             sprite;
+  double          dist;
+} t_prop;
+
 // The level: size_x rows (map x, lines of the level file) by size_y columns
-// (map y), cell (x, y) at cells[x * size_y + y], and the PNG of each texture.
+// (map y), cell (x, y) at cells[x * size_y + y], the PNG of each texture
+// and of each sprite image (and whether it blocks the way), and the sprites
+// placed in the grid (props, one per cell whose sprite is not -1).
 typedef struct      s_level
 {
   int             size_x;
@@ -193,6 +223,11 @@ typedef struct      s_level
   int             start_facing;
   int             nb_textures;
   char            *texture_files[MAX_TEXTURES];
+  int             nb_sprites;
+  char            *sprite_files[MAX_SPRITES];
+  bool            sprite_solid[MAX_SPRITES];
+  t_prop          *props;
+  int             nb_props;
 } t_level;
 
 // The player: its grid state (cell and facing), the animation towards it
@@ -259,12 +294,14 @@ void      free_level(t_level *level);
 Uint32    light_factor(double distance);
 int       mip_level(double foot_u, double foot_v);
 int       load_textures(t_sdl *sdl, const t_level *level);
+int       load_sprite_textures(t_sdl *sdl, const t_level *level);
 void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_icons(t_sdl *sdl);
 void      render_scene(t_game *game);
+void      draw_sprites(t_game *game, const double *zbuffer);
 void      draw_minimap(t_game *game);
 void      draw_full_map(t_game *game);
 void      init_player(t_player *player, t_level *level);
