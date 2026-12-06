@@ -2,7 +2,7 @@
 #
 # Format (see src/level.c): texture <name> <png>, floor <char> <floor>
 # <ceiling>, wall <char> <texture> or wall <char> <n> <e> <s> <w>,
-# sprite <name> <png> [solid], prop <char> <floor tile> <sprite>,
+# sprite <name> <png> [solid] [icon <png>], prop <char> <floor tile> <sprite>,
 # start <x> <y> <n|e|s|w>, then map and the grid. Each line of the grid is
 # a row of the map, north at the top, like on the minimap.
 
@@ -21,7 +21,7 @@ wall  3 dirt
 wall  4 stones
 wall  5 grass
 
-sprite pillar pics/sprites/pillar.png solid
+sprite pillar pics/sprites/pillar.png solid icon pics/minimap/pillar.png
 sprite barrel pics/sprites/barrel.png solid
 sprite plant  pics/sprites/plant.png
 

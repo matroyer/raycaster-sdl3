@@ -157,10 +157,12 @@ typedef struct      s_texture
 
 // A sprite image: its mip chain, column-major like t_texture.wall, in
 // ARGB8888 with the alpha kept. Level l is (TEX_W >> l) x (TEX_H >> l) and
-// the chain is one allocation, owned by mip[0].
+// the chain is one allocation, owned by mip[0]. icon is its MINIMAP_ICON
+// square minimap icon, row-major ARGB8888, or NULL if it has none.
 typedef struct      s_sprite_tex
 {
   Uint32          *mip[MIP_LEVELS];
+  Uint32          *icon;
 } t_sprite_tex;
 
 typedef struct      s_sdl
@@ -210,9 +212,10 @@ typedef struct      s_prop
 } t_prop;
 
 // The level: size_x rows (map x, lines of the level file) by size_y columns
-// (map y), cell (x, y) at cells[x * size_y + y], the PNG of each texture
-// and of each sprite image (and whether it blocks the way), and the sprites
-// placed in the grid (props, one per cell whose sprite is not -1).
+// (map y), cell (x, y) at cells[x * size_y + y], the PNG of each texture and
+// of each sprite image (whether it blocks the way, and the PNG of its
+// minimap icon or NULL), and the sprites placed in the grid (props, one per
+// cell whose sprite is not -1).
 typedef struct      s_level
 {
   int             size_x;
@@ -226,6 +229,7 @@ typedef struct      s_level
   int             nb_sprites;
   char            *sprite_files[MAX_SPRITES];
   bool            sprite_solid[MAX_SPRITES];
+  char            *sprite_icons[MAX_SPRITES];
   t_prop          *props;
   int             nb_props;
 } t_level;

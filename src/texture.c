@@ -274,30 +274,6 @@ int           load_textures(t_sdl *sdl, const t_level *level)
 }
 
 /*
-** Loads every sprite image the level declares into sdl->sprite_tex, in the
-** same order, so the cells' sprite indices point into it.
-*/
-int           load_sprite_textures(t_sdl *sdl, const t_level *level)
-{
-  const char  *base_path;
-
-  if (level->nb_sprites == 0)
-    return (0);
-  base_path = get_base_path();
-  sdl->sprite_tex = SDL_calloc(level->nb_sprites, sizeof(t_sprite_tex));
-  if (!sdl->sprite_tex)
-  {
-    fprintf(stderr, "Sprite allocation failed\n");
-    return (-1);
-  }
-  sdl->nb_sprite_tex = level->nb_sprites;
-  for (int i = 0; i < level->nb_sprites; i++)
-    if (load_sprite(base_path, level->sprite_files[i], &sdl->sprite_tex[i]) != 0)
-      return (-1);
-  return (0);
-}
-
-/*
 ** Loads a size x size PNG as row-major ARGB8888 (alpha kept) into dst.
 */
 static int    load_icon(const char *base_path, const char *file, int size,
@@ -316,6 +292,45 @@ static int    load_icon(const char *base_path, const char *file, int size,
       dst[y * size + x] = row[x];
   }
   SDL_DestroySurface(surface);
+  return (0);
+}
+
+/*
+** Loads every sprite image the level declares into sdl->sprite_tex, in the
+** same order, so the cells' sprite indices point into it, with its minimap
+** icon if it has one.
+*/
+int           load_sprite_textures(t_sdl *sdl, const t_level *level)
+{
+  const char  *base_path;
+  t_sprite_tex *tex;
+
+  if (level->nb_sprites == 0)
+    return (0);
+  base_path = get_base_path();
+  sdl->sprite_tex = SDL_calloc(level->nb_sprites, sizeof(t_sprite_tex));
+  if (!sdl->sprite_tex)
+  {
+    fprintf(stderr, "Sprite allocation failed\n");
+    return (-1);
+  }
+  sdl->nb_sprite_tex = level->nb_sprites;
+  for (int i = 0; i < level->nb_sprites; i++)
+  {
+    tex = &sdl->sprite_tex[i];
+    if (load_sprite(base_path, level->sprite_files[i], tex) != 0)
+      return (-1);
+    if (!level->sprite_icons[i])
+      continue;
+    tex->icon = SDL_malloc((size_t)MINIMAP_ICON * MINIMAP_ICON * sizeof(Uint32));
+    if (!tex->icon)
+    {
+      fprintf(stderr, "Sprite icon allocation failed\n");
+      return (-1);
+    }
+    if (load_icon(base_path, level->sprite_icons[i], MINIMAP_ICON, tex->icon) != 0)
+      return (-1);
+  }
   return (0);
 }
 
@@ -410,6 +425,7 @@ void          free_textures(t_sdl *sdl)
   for (int i = 0; i < sdl->nb_sprite_tex; i++)
   {
     SDL_free(sdl->sprite_tex[i].mip[0]);
+    SDL_free(sdl->sprite_tex[i].icon);
   }
   SDL_free(sdl->sprite_tex);
   sdl->sprite_tex = NULL;

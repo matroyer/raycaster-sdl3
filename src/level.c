@@ -15,9 +15,12 @@
 **                                   its floor and its ceiling
 **   wall <char> <texture>           a solid tile, the same on every face
 **   wall <char> <n> <e> <s> <w>     a solid tile, one texture per face
-**   sprite <name> <png> [solid]     a TEX_W x TEX_H image with transparency,
+**   sprite <name> <png> [solid] [icon <png>]
+**                                   a TEX_W x TEX_H image with transparency,
 **                                   drawn standing in a cell; a solid one
-**                                   blocks the way
+**                                   blocks the way. The icon, MINIMAP_ICON
+**                                   square, shows its cells on the maps
+**                                   (without one, they show as floor).
 **   prop <char> <tile> <sprite>     a floor tile (defined above) with that
 **                                   sprite at the center of the cell
 **   start <x> <y> <n|e|s|w>         the player's cell and facing
@@ -160,12 +163,14 @@ static int    parse_wall(t_parser *p, char **words, int nb_words)
 static int    parse_sprite(t_parser *p, char **words, int nb_words)
 {
   t_level     *level;
+  bool        solid;
   int         i;
 
   level = p->level;
-  if ((nb_words != 3 && nb_words != 4)
-      || (nb_words == 4 && SDL_strcmp(words[3], "solid") != 0))
-    return (parse_error(p, "usage: sprite <name> <png> [solid]"));
+  solid = (nb_words > 3 && SDL_strcmp(words[3], "solid") == 0);
+  if (nb_words != 3 + solid
+      && (nb_words != 5 + solid || SDL_strcmp(words[3 + solid], "icon") != 0))
+    return (parse_error(p, "usage: sprite <name> <png> [solid] [icon <png>]"));
   for (i = 0; i < level->nb_sprites; i++)
     if (SDL_strcmp(p->sprite_names[i], words[1]) == 0)
       return (parse_error(p, "sprite '%s' is already defined", words[1]));
@@ -174,7 +179,13 @@ static int    parse_sprite(t_parser *p, char **words, int nb_words)
   i = level->nb_sprites++;
   p->sprite_names[i] = SDL_strdup(words[1]);
   level->sprite_files[i] = SDL_strdup(words[2]);
-  level->sprite_solid[i] = (nb_words == 4);
+  level->sprite_solid[i] = solid;
+  if (nb_words == 5 + solid)
+  {
+    level->sprite_icons[i] = SDL_strdup(words[4 + solid]);
+    if (!level->sprite_icons[i])
+      return (parse_error(p, "out of memory"));
+  }
   if (!p->sprite_names[i] || !level->sprite_files[i])
     return (parse_error(p, "out of memory"));
   return (0);
@@ -513,6 +524,8 @@ void          free_level(t_level *level)
   {
     SDL_free(level->sprite_files[i]);
     level->sprite_files[i] = NULL;
+    SDL_free(level->sprite_icons[i]);
+    level->sprite_icons[i] = NULL;
   }
   level->nb_sprites = 0;
   SDL_free(level->props);
