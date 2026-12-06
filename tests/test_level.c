@@ -74,6 +74,36 @@ static void   test_valid(void)
   CHECK_INT(level.doors[1].axis, 1);
   free_level(&level);
   CHECK(level.doors == NULL && level.nb_doors == 0);
+
+  // Mechanisms and their links
+  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nlever L t u\n"
+                       "plate + p\nsecret S 1 .\nteleport T .\n"
+                       "link 1 0 1 1\nlink 0 0 1 2\nlink 0 0 1 1\n"
+                       "link 2 2 0 1\nstart 2 0 n\nmap\n+.1\nLDS\n.1T\n"), 0);
+  CHECK_INT(level.nb_mechs, 4);
+  CHECK_INT(level_cell(&level, 0, 0)->mech, 0);
+  CHECK_INT(level_cell(&level, 0, 0)->sprite, 1);
+  CHECK_INT(level.mechs[0].type, MECH_PLATE);
+  CHECK_INT(level.mechs[0].nb_targets, 2);
+  CHECK_INT(level.mechs[0].targets[0], 1 * 3 + 2);
+  CHECK_INT(level.mechs[0].targets[1], 1 * 3 + 1);
+  CHECK_INT(level.mechs[1].type, MECH_LEVER);
+  CHECK_INT(level.mechs[1].x, 1);
+  CHECK_INT(level.mechs[1].tex_off, 0);
+  CHECK_INT(level.mechs[1].tex_on, 1);
+  CHECK_INT(level_cell(&level, 1, 0)->type, CELL_WALL);
+  CHECK_INT(level_cell(&level, 1, 0)->wall_tex[FACE_S], 0);
+  CHECK_INT(level.mechs[1].nb_targets, 1);
+  CHECK(level.doors[0].linked);
+  CHECK_INT(level.mechs[2].type, MECH_SECRET);
+  CHECK_INT(level_cell(&level, 1, 2)->type, CELL_WALL);
+  CHECK_INT(level.mechs[2].open_cell.type, CELL_FLOOR);
+  CHECK(!level.mechs[2].on);
+  CHECK_INT(level.mechs[3].type, MECH_TELEPORT);
+  CHECK_INT(level.mechs[3].dest_x, 0);
+  CHECK_INT(level.mechs[3].dest_y, 1);
+  free_level(&level);
+  CHECK(level.mechs == NULL && level.nb_mechs == 0);
 }
 
 /*
@@ -117,6 +147,27 @@ static void   test_errors(void)
     "start 0 0 n\nmap\n.1.\n1D1\n.1.\n",
     "start 0 0 n\nmap\n..\n1D\n",
     "start 1 1 n\nmap\n111\n1D1\n1.1\n",
+    "lever L t\nstart 0 0 n\nmap\n.\n",
+    "lever L t nope\nstart 0 0 n\nmap\n.\n",
+    "plate X P\nstart 0 0 n\nmap\n.\n",
+    "plate X 1\nstart 0 0 n\nmap\n.\n",
+    "plate X . .\nstart 0 0 n\nmap\n.\n",
+    "plate X .\nplate Y X\nstart 0 0 n\nmap\n.\n",
+    "plate X .\ndoor Y X t\nstart 0 0 n\nmap\n.\n",
+    "lever L t t\nsecret S L .\nstart 0 0 n\nmap\n.\n",
+    "secret S . .\nstart 0 0 n\nmap\n.\n",
+    "secret S 1 1\nstart 0 0 n\nmap\n.\n",
+    "teleport T P\nstart 0 0 n\nmap\n.\n",
+    "teleport T .\nstart 0 0 n\nmap\nT.\n",
+    "teleport T .\nlink 0 0 0 1\nlink 0 0 0 1\nstart 0 0 n\nmap\nT.\n",
+    "teleport T .\nlink 0 0 0 1\nstart 0 0 n\nmap\nT1\n",
+    "teleport T .\nlink 0 0 0 1\nstart 0 0 n\nmap\nTP\n",
+    "link 0 0 0 1\nstart 0 0 n\nmap\n..\n",
+    "lever L t t\nlink 0 1 0 0\nstart 0 0 n\nmap\n.L\n",
+    "lever L t t\nlink 0 1 5 5\nstart 0 0 n\nmap\n.L\n",
+    "lever L t t\nlink 0 1 0\nstart 0 0 n\nmap\n.L\n",
+    "lever L t t\nlink 0 1 0 -1\nstart 0 0 n\nmap\n.L\n",
+    "secret S 1 .\nlink 0 1 0 1\nstart 0 0 n\nmap\n.S\n",
   };
   t_level     level;
 

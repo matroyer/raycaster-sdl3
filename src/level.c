@@ -28,6 +28,21 @@
 **                                   middle of the cell, that slides aside.
 **                                   It must stand between two walls, on
 **                                   opposite sides.
+**   lever <char> <off> <on>         a wall whose faces all show the
+**                                   texture off, or on once used; using
+**                                   it toggles its targets
+**   plate <char> <tile>             a floor tile that toggles its targets
+**                                   each time the player steps on it
+**   secret <char> <wall> <floor>    a wall tile that opens for good into
+**                                   the floor tile when a target
+**   teleport <char> <tile>          a floor tile that sends the player to
+**                                   its destination
+**   link <x> <y> <x> <y>            from the lever or the plate in the
+**                                   first cell to a door or a secret wall
+**                                   in the second (a linked door only
+**                                   moves through its levers and plates),
+**                                   or from a teleporter to its destination,
+**                                   a floor (one each)
 **   start <x> <y> <n|e|s|w>         the player's cell and facing
 **   map                             the grid, on every line that follows
 **
@@ -35,10 +50,23 @@
 ** character a cell (map y, going east), so the file reads like the minimap.
 ** Every row has the same length and every character must be a tile.
 ** The grid does not need a solid border: rays and steps stop at its edge.
+** Tiles made from another tile (prop, door, plate, secret, teleport) take
+** a copy of it, which cannot be a mechanism; a plate or a teleporter may
+** hold a sprite that is not solid.
 */
 
 #define NB_TILE_CHARS   128
 #define MAX_WORDS       8
+
+// A link directive, kept until the grid is read
+typedef struct      s_link
+{
+  int             from_x;
+  int             from_y;
+  int             to_x;
+  int             to_y;
+  int             line;
+} t_link;
 
 typedef struct      s_parser
 {
@@ -49,6 +77,10 @@ typedef struct      s_parser
   char            *sprite_names[MAX_SPRITES];
   t_cell          tiles[NB_TILE_CHARS];
   bool            defined[NB_TILE_CHARS];
+  bool            is_mech[NB_TILE_CHARS];
+  t_mech          tile_mechs[NB_TILE_CHARS];
+  t_link          links[MAX_LEVEL_LINKS];
+  int             nb_links;
   bool            has_start;
   int             map_line;
 } t_parser;
@@ -132,6 +164,7 @@ static int    parse_floor(t_parser *p, char **words, int nb_words)
   cell.ceiling_tex = find_texture(p, words[3]);
   cell.sprite = -1;
   cell.door = -1;
+  cell.mech = -1;
   cell.explored = false;
   if (cell.floor_tex < 0 || cell.ceiling_tex < 0)
     return (-1);
@@ -162,6 +195,7 @@ static int    parse_wall(t_parser *p, char **words, int nb_words)
   cell.ceiling_tex = -1;
   cell.sprite = -1;
   cell.door = -1;
+  cell.mech = -1;
   cell.explored = false;
   p->tiles[c] = cell;
   p->defined[c] = true;
@@ -200,19 +234,27 @@ static int    parse_sprite(t_parser *p, char **words, int nb_words)
 }
 
 /*
-** Base tile of a derived tile, which must be a floor, or -1 after printing
-** an error.
+** Base tile of a derived tile, which must be of the given type and not a
+** mechanism, or -1 after printing an error.
 */
-static int    floor_tile(t_parser *p, const char *word)
+static int    base_tile(t_parser *p, const char *word, int type)
 {
   int         base;
 
   base = (unsigned char)word[0];
   if (word[1] != '\0' || base >= NB_TILE_CHARS || !p->defined[base])
     return (parse_error(p, "unknown tile '%s'", word));
-  if (p->tiles[base].type != CELL_FLOOR)
-    return (parse_error(p, "tile '%c' is not a floor", base));
+  if (p->tiles[base].type != type)
+    return (parse_error(p, "tile '%c' is not a %s", base,
+                        type == CELL_FLOOR ? "floor" : "wall"));
+  if (p->is_mech[base])
+    return (parse_error(p, "tile '%c' is a mechanism", base));
   return (base);
+}
+
+static int    floor_tile(t_parser *p, const char *word)
+{
+  return (base_tile(p, word, CELL_FLOOR));
 }
 
 /*
@@ -276,6 +318,95 @@ static int    parse_door(t_parser *p, char **words, int nb_words)
 }
 
 /*
+** Defines tile c as cell, the mechanism mech.
+*/
+static int    define_mech(t_parser *p, int c, const t_cell *cell, int type)
+{
+  p->tiles[c] = *cell;
+  p->defined[c] = true;
+  p->is_mech[c] = true;
+  SDL_zero(p->tile_mechs[c]);
+  p->tile_mechs[c].type = type;
+  return (0);
+}
+
+static int    parse_lever(t_parser *p, char **words, int nb_words)
+{
+  t_cell      cell;
+  int         c;
+  int         off;
+  int         on;
+
+  if (nb_words != 4)
+    return (parse_error(p, "usage: lever <char> <off texture> <on texture>"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  off = find_texture(p, words[2]);
+  on = find_texture(p, words[3]);
+  if (off < 0 || on < 0)
+    return (-1);
+  cell.type = CELL_WALL;
+  for (int f = 0; f < NB_FACES; f++)
+    cell.wall_tex[f] = off;
+  cell.floor_tex = -1;
+  cell.ceiling_tex = -1;
+  cell.sprite = -1;
+  cell.door = -1;
+  cell.mech = -1;
+  cell.explored = false;
+  define_mech(p, c, &cell, MECH_LEVER);
+  p->tile_mechs[c].tex_off = off;
+  p->tile_mechs[c].tex_on = on;
+  return (0);
+}
+
+/*
+** A plate or a teleporter: a floor tile, without a solid sprite.
+*/
+static int    parse_floor_mech(t_parser *p, char **words, int nb_words,
+                               int type)
+{
+  int         c;
+  int         base;
+
+  if (nb_words != 3)
+    return (parse_error(p, "usage: %s <char> <tile>", words[0]));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  base = floor_tile(p, words[2]);
+  if (base < 0)
+    return (-1);
+  if (p->tiles[base].sprite >= 0
+      && p->level->sprite_solid[p->tiles[base].sprite])
+    return (parse_error(p, "a %s cannot hold a solid sprite", words[0]));
+  return (define_mech(p, c, &p->tiles[base], type));
+}
+
+static int    parse_secret(t_parser *p, char **words, int nb_words)
+{
+  int         c;
+  int         wall;
+  int         floor;
+
+  if (nb_words != 4)
+    return (parse_error(p, "usage: secret <char> <wall tile> <floor tile>"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  wall = base_tile(p, words[2], CELL_WALL);
+  if (wall < 0)
+    return (-1);
+  floor = floor_tile(p, words[3]);
+  if (floor < 0)
+    return (-1);
+  define_mech(p, c, &p->tiles[wall], MECH_SECRET);
+  p->tile_mechs[c].open_cell = p->tiles[floor];
+  return (0);
+}
+
+/*
 ** Parses a non-negative integer that is the whole word, or returns -1.
 */
 static int    parse_count(const char *word)
@@ -315,8 +446,31 @@ static int    parse_start(t_parser *p, char **words, int nb_words)
 }
 
 /*
+** Keeps a link until the grid is read, as it names cells.
+*/
+static int    parse_link(t_parser *p, char **words, int nb_words)
+{
+  t_link      *link;
+
+  if (nb_words != 5)
+    return (parse_error(p, "usage: link <x> <y> <x> <y>"));
+  if (p->nb_links == MAX_LEVEL_LINKS)
+    return (parse_error(p, "more than %d links", MAX_LEVEL_LINKS));
+  link = &p->links[p->nb_links++];
+  link->from_x = parse_count(words[1]);
+  link->from_y = parse_count(words[2]);
+  link->to_x = parse_count(words[3]);
+  link->to_y = parse_count(words[4]);
+  link->line = p->line;
+  if (link->from_x < 0 || link->from_y < 0 || link->to_x < 0 || link->to_y < 0)
+    return (parse_error(p, "a link takes four numbers from 0"));
+  return (0);
+}
+
+/*
 ** Builds the cells from the grid lines rows[0..nb_rows - 1], whose line
-** numbers start at first_line.
+** numbers start at first_line. The mech of a mechanism's cell holds its
+** tile character until collect_mechs makes the mechanism.
 */
 static int    parse_grid(t_parser *p, char **rows, int nb_rows, int first_line)
 {
@@ -345,6 +499,8 @@ static int    parse_grid(t_parser *p, char **rows, int nb_rows, int first_line)
       if (c >= NB_TILE_CHARS || !p->defined[c])
         return (parse_error(p, "'%c' is not a tile", rows[x][y]));
       level->cells[x * level->size_y + y] = p->tiles[c];
+      if (p->is_mech[c])
+        level->cells[x * level->size_y + y].mech = c;
     }
   }
   return (0);
@@ -385,6 +541,16 @@ static int    parse_directive(t_parser *p, char **words, int nb_words)
     return (parse_prop(p, words, nb_words));
   if (SDL_strcmp(words[0], "door") == 0)
     return (parse_door(p, words, nb_words));
+  if (SDL_strcmp(words[0], "lever") == 0)
+    return (parse_lever(p, words, nb_words));
+  if (SDL_strcmp(words[0], "plate") == 0)
+    return (parse_floor_mech(p, words, nb_words, MECH_PLATE));
+  if (SDL_strcmp(words[0], "secret") == 0)
+    return (parse_secret(p, words, nb_words));
+  if (SDL_strcmp(words[0], "teleport") == 0)
+    return (parse_floor_mech(p, words, nb_words, MECH_TELEPORT));
+  if (SDL_strcmp(words[0], "link") == 0)
+    return (parse_link(p, words, nb_words));
   if (SDL_strcmp(words[0], "start") == 0)
     return (parse_start(p, words, nb_words));
   return (parse_error(p, "unknown directive '%s'", words[0]));
@@ -529,6 +695,129 @@ static int    collect_doors(t_parser *p)
 }
 
 /*
+** Makes the mechanisms of the cells whose mech holds a tile character,
+** from that tile's template, and points the cells to them.
+*/
+static int    collect_mechs(t_parser *p)
+{
+  t_level     *level;
+  t_cell      *cell;
+  t_mech      *mech;
+  int         n;
+
+  level = p->level;
+  n = 0;
+  for (int i = 0; i < level->size_x * level->size_y; i++)
+    n += (level->cells[i].mech >= 0);
+  if (n == 0)
+    return (0);
+  level->mechs = SDL_malloc((size_t)n * sizeof(t_mech));
+  if (!level->mechs)
+    return (parse_error(p, "out of memory"));
+  for (int x = 0; x < level->size_x; x++)
+    for (int y = 0; y < level->size_y; y++)
+    {
+      cell = level_cell(level, x, y);
+      if (cell->mech < 0)
+        continue;
+      mech = &level->mechs[level->nb_mechs];
+      *mech = p->tile_mechs[cell->mech];
+      mech->x = x;
+      mech->y = y;
+      cell->mech = level->nb_mechs++;
+    }
+  return (0);
+}
+
+/*
+** Adds the cell of link to the targets of the lever or plate mech: a door,
+** which becomes linked, or a secret wall.
+*/
+static int    add_target(t_parser *p, t_mech *mech, const t_link *link)
+{
+  t_level     *level;
+  const t_cell *to;
+
+  level = p->level;
+  to = level_cell(level, link->to_x, link->to_y);
+  if (to->type == CELL_DOOR)
+    level->doors[to->door].linked = true;
+  else if (to->mech < 0 || level->mechs[to->mech].type != MECH_SECRET)
+    return (parse_error(p, "a lever or a plate can only open doors and "
+                        "secret walls, not (%d, %d)", link->to_x, link->to_y));
+  if (mech->nb_targets == MAX_LINKS)
+    return (parse_error(p, "more than %d targets", MAX_LINKS));
+  mech->targets[mech->nb_targets++] = link->to_x * level->size_y + link->to_y;
+  return (0);
+}
+
+/*
+** Gives the teleporter mech the destination of link, a floor that no solid
+** sprite blocks.
+*/
+static int    set_destination(t_parser *p, t_mech *mech, const t_link *link)
+{
+  t_level     *level;
+  const t_cell *to;
+
+  level = p->level;
+  to = level_cell(level, link->to_x, link->to_y);
+  if (mech->nb_targets > 0)
+    return (parse_error(p, "the teleporter at (%d, %d) already has a "
+                        "destination", mech->x, mech->y));
+  if (to->type != CELL_FLOOR
+      || (to->sprite >= 0 && level->sprite_solid[to->sprite]))
+    return (parse_error(p, "a teleporter must lead to a floor, not to "
+                        "(%d, %d)", link->to_x, link->to_y));
+  mech->dest_x = link->to_x;
+  mech->dest_y = link->to_y;
+  mech->nb_targets = 1;
+  return (0);
+}
+
+/*
+** Resolves the links once the mechanisms are made, then checks that every
+** teleporter has its destination.
+*/
+static int    resolve_links(t_parser *p)
+{
+  t_level     *level;
+  const t_link *link;
+  const t_cell *from;
+  t_mech      *mech;
+  int         ret;
+
+  level = p->level;
+  for (int i = 0; i < p->nb_links; i++)
+  {
+    link = &p->links[i];
+    p->line = link->line;
+    from = level_cell(level, link->from_x, link->from_y);
+    if (!from || !level_cell(level, link->to_x, link->to_y))
+      return (parse_error(p, "a link must join two cells of the map"));
+    mech = from->mech >= 0 ? &level->mechs[from->mech] : NULL;
+    if (mech && (mech->type == MECH_LEVER || mech->type == MECH_PLATE))
+      ret = add_target(p, mech, link);
+    else if (mech && mech->type == MECH_TELEPORT)
+      ret = set_destination(p, mech, link);
+    else
+      ret = parse_error(p, "(%d, %d) is not a lever, a plate or a "
+                        "teleporter", link->from_x, link->from_y);
+    if (ret != 0)
+      return (-1);
+  }
+  for (int i = 0; i < level->nb_mechs; i++)
+  {
+    mech = &level->mechs[i];
+    p->line = p->map_line + mech->x;
+    if (mech->type == MECH_TELEPORT && mech->nb_targets == 0)
+      return (parse_error(p, "the teleporter at (%d, %d) has no destination",
+                          mech->x, mech->y));
+  }
+  return (0);
+}
+
+/*
 ** Checks the start cell once the grid is read: a floor of the map that no
 ** solid sprite blocks.
 */
@@ -564,7 +853,8 @@ static int    parse_lines(t_parser *p, char **lines, int nb_lines)
     if (SDL_strcmp(words[0], "map") == 0 && nb_words == 1)
     {
       if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0
-          || check_start(p) != 0 || collect_doors(p) != 0)
+          || check_start(p) != 0 || collect_doors(p) != 0
+          || collect_mechs(p) != 0 || resolve_links(p) != 0)
         return (-1);
       return (collect_props(p));
     }
@@ -658,4 +948,7 @@ void          free_level(t_level *level)
   SDL_free(level->doors);
   level->doors = NULL;
   level->nb_doors = 0;
+  SDL_free(level->mechs);
+  level->mechs = NULL;
+  level->nb_mechs = 0;
 }

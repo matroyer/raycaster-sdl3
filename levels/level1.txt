@@ -3,9 +3,11 @@
 # Format (see src/level.c): texture <name> <png>, floor <char> <floor>
 # <ceiling>, wall <char> <texture> or wall <char> <n> <e> <s> <w>,
 # sprite <name> <png> [solid] [icon <png>], prop <char> <floor tile> <sprite>,
-# door <char> <floor tile> <texture>, start <x> <y> <n|e|s|w>, then map and
-# the grid. Each line of the grid is a row of the map, north at the top,
-# like on the minimap.
+# door <char> <floor tile> <texture>, lever <char> <off> <on>,
+# plate <char> <floor tile>, secret <char> <wall tile> <floor tile>,
+# teleport <char> <floor tile>, link <x> <y> <x> <y>, start <x> <y>
+# <n|e|s|w>, then map and the grid. Each line of the grid is a row of the
+# map, north at the top, like on the minimap; cells are (row, column).
 
 texture concrete    pics/concrete_wall.png
 texture bricks      pics/bricks_orange.png
@@ -15,8 +17,12 @@ texture grass       pics/grass.png
 texture cobbles     pics/cobblestones.png
 texture wood        pics/wood.png
 texture door        pics/door.png
+texture lever_off   pics/lever_off.png
+texture lever_on    pics/lever_on.png
+texture plate       pics/plate.png
 
 floor . cobbles wood
+floor _ plate   wood
 wall  1 concrete
 wall  2 bricks
 wall  3 dirt
@@ -26,18 +32,32 @@ wall  5 grass
 sprite pillar pics/sprites/pillar.png solid icon pics/minimap/pillar.png
 sprite barrel pics/sprites/barrel.png solid
 sprite plant  pics/sprites/plant.png
+sprite glow   pics/sprites/teleport.png icon pics/minimap/teleport.png
 
 prop  P . pillar
 prop  B . barrel
 prop  p . plant
+prop  g . glow
 
 door  D . door
+
+# The lever opens the door into the maze (south west), the plate a secret
+# way in from the north, and each glowing teleporter sends to the other end
+# of the hall
+lever    L lever_off lever_on
+plate    + _
+secret   S 4 .
+teleport O g
+link 19 8  21 8
+link 14 4  16 4
+link 12 21 1 5
+link 1 4   12 19
 
 start 22 12 n
 
 map
 111111111111111111111111
-1BB...................p1
+1BB.O.................p1
 1B.....................1
 1....P.....P...........1
 1.....22222....3.3.3...1
@@ -48,15 +68,15 @@ map
 1....P..p..P...........1
 1......................1
 1......................1
+1....................O.1
 1......................1
+1...+.........P...P....1
 1......................1
-1.............P...P....1
-1......................1
-144444444..............1
+1444S4444..............1
 14.4....4..............1
 14....5.4.....P...P....1
-14.4....4..............1
+14.4....L..............1
 14.444444...p..........1
-14..............BB.....1
+14......D.......BB.....1
 144444444..............1
 111111111111111111111111

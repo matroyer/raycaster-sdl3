@@ -90,7 +90,7 @@ void          init_player(t_player *player, t_level *level)
 /*
 ** Turns are always possible. A step is possible if the target cell is a
 ** floor inside the level that no solid sprite blocks, or a door that is
-** fully open. Using needs something to use in front (see mechanism.c).
+** fully open. Using needs something to use in front (see can_use).
 ** Checked against the target of the current animation, if any.
 */
 int           player_can(const t_player *player, const t_level *level, int action)
@@ -99,7 +99,7 @@ int           player_can(const t_player *player, const t_level *level, int actio
   int         f;
 
   if (action == ACT_USE)
-    return (front_door(player, level) != NULL);
+    return (can_use(player, level));
   f = step_facing(player, action);
   if (f < 0)
     return (action == ACT_TURN_LEFT || action == ACT_TURN_RIGHT);
@@ -113,20 +113,17 @@ int           player_can(const t_player *player, const t_level *level, int actio
 
 /*
 ** Starts action at time start, from the cell center the player stands on.
-** A step that is not possible starts a bump towards it. Using toggles the
-** door in front, at once, without an animation.
+** A step that is not possible starts a bump towards it. Using acts on
+** what is in front at once, without an animation.
 */
 static void   start_action(t_player *player, t_level *level, int action,
                            Uint64 start)
 {
-  t_door      *door;
   int         f;
 
   if (action == ACT_USE)
   {
-    door = front_door(player, level);
-    if (door)
-      toggle_door(level, door, player, start);
+    use_front(player, level, start);
     return;
   }
   f = step_facing(player, action);
@@ -170,10 +167,37 @@ void          player_action(t_player *player, t_level *level, int action)
 }
 
 /*
+** The player just arrived on their cell at the end of a step, at the time
+** now: a plate triggers, a teleporter sends them to its destination at
+** once, keeping their facing.
+*/
+static void   arrive(t_player *player, t_level *level, Uint64 now)
+{
+  const t_cell *cell;
+  t_mech      *mech;
+
+  cell = level_cell(level, player->cell_x, player->cell_y);
+  if (!cell || cell->mech < 0)
+    return;
+  mech = &level->mechs[cell->mech];
+  if (mech->type == MECH_PLATE)
+    trigger_mech(level, mech, player, now);
+  else if (mech->type == MECH_TELEPORT)
+  {
+    player->cell_x = mech->dest_x;
+    player->cell_y = mech->dest_y;
+    set_view(player, player->cell_x + 0.5, player->cell_y + 0.5,
+             player->to_angle);
+    reveal_around(player, level);
+  }
+}
+
+/*
 ** Moves the view along the current animation. Steps and turns are eased in
 ** and out with a smoothstep; a bump goes out and back along a sine. At the
 ** end the angle is wrapped back to facing * pi / 2 so it does not grow with
-** every turn, and the queued action, if any, starts from the time the
+** every turn; a step ends with the player's arrival on their cell (see
+** arrive); then the queued action, if any, starts from the time the
 ** animation ended, so held keys chain steps without a pause.
 */
 void          update_player(t_player *player, t_level *level)
@@ -183,6 +207,7 @@ void          update_player(t_player *player, t_level *level)
   double      to_x;
   double      to_y;
   int         action;
+  bool        stepped;
 
   if (!player->moving)
     return;
@@ -192,10 +217,15 @@ void          update_player(t_player *player, t_level *level)
   t = (double)(SDL_GetTicksNS() - player->anim_start) / duration;
   if (t >= 1)
   {
+    stepped = !player->bumping
+      && ((int)player->from_x != player->cell_x
+          || (int)player->from_y != player->cell_y);
     player->moving = false;
     player->bumping = false;
     player->to_angle = player->facing * SDL_PI_D / 2;
     set_view(player, to_x, to_y, player->to_angle);
+    if (stepped)
+      arrive(player, level, player->anim_start + duration);
     if (player->queued < 0)
       return;
     action = player->queued;

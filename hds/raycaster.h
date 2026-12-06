@@ -32,6 +32,17 @@
 #define CELL_DOOR       2
 // Time a door takes to slide fully open or closed
 #define DOOR_ANIM_NS    600000000
+// Mechanisms (see mechanism.c): a lever is a wall used from the front, a
+// plate a floor that triggers when stepped on, both toggling their targets
+// (doors, secret walls); a secret wall opens for good into a floor; a
+// teleporter is a floor that sends the player to its destination.
+#define MECH_LEVER      0
+#define MECH_PLATE      1
+#define MECH_SECRET     2
+#define MECH_TELEPORT   3
+// Most targets of a lever or a plate, and most links in a level file
+#define MAX_LINKS       8
+#define MAX_LEVEL_LINKS 256
 // Wall faces, named after the direction they look towards. The map's x
 // axis runs south (down the level file and the minimap), its y axis east.
 #define FACE_N          0
@@ -200,7 +211,8 @@ typedef struct      s_sdl
 // a wall has one per face, a floor or door cell its floor and ceiling (-1
 // where unused). sprite is the index of the sprite standing at the center
 // of a floor cell in the level's sprite list, or -1. door is the index of
-// a door cell's door in the level's doors, or -1.
+// a door cell's door in the level's doors, mech the index of the cell's
+// mechanism in the level's mechs, or -1.
 typedef struct      s_cell
 {
   int             type;
@@ -209,6 +221,7 @@ typedef struct      s_cell
   int             ceiling_tex;
   int             sprite;
   int             door;
+  int             mech;
   bool            explored;
 } t_cell;
 
@@ -216,18 +229,40 @@ typedef struct      s_cell
 // with tex, between two walls. axis is the map axis the way through it
 // follows (0: x, the panel lies on the line x + 0.5; 1: y). open goes from
 // 0 (closed) to 1 (slid fully aside); it slides from `from` towards target
-// (true: open) since anim_start (see mechanism.c).
+// (true: open) since anim_start (see mechanism.c). A linked door, the
+// target of a lever or a plate, only moves through them.
 typedef struct      s_door
 {
   int             x;
   int             y;
   int             axis;
   int             tex;
+  bool            linked;
   bool            target;
   double          from;
   double          open;
   Uint64          anim_start;
 } t_door;
+
+// A mechanism in cell (x, y), of type MECH_*. on is the state of a lever
+// (shown by tex_off or tex_on on every face of its wall) and whether a
+// secret wall has opened into open_cell. The targets of a lever or a plate
+// are cell indices (x * size_y + y) of doors and secret walls; a
+// teleporter sends the player to (dest_x, dest_y).
+typedef struct      s_mech
+{
+  int             type;
+  int             x;
+  int             y;
+  bool            on;
+  int             tex_off;
+  int             tex_on;
+  t_cell          open_cell;
+  int             targets[MAX_LINKS];
+  int             nb_targets;
+  int             dest_x;
+  int             dest_y;
+} t_mech;
 
 // A sprite placed in the level, at (x, y) in map coordinates (the center of
 // its cell). dist is scratch space: the squared distance to the player, set
@@ -244,7 +279,8 @@ typedef struct      s_prop
 // (map y), cell (x, y) at cells[x * size_y + y], the PNG of each texture and
 // of each sprite image (whether it blocks the way, and the PNG of its
 // minimap icon or NULL), the sprites placed in the grid (props, one per
-// cell whose sprite is not -1) and the doors (one per door cell).
+// cell whose sprite is not -1), the doors (one per door cell) and the
+// mechanisms (one per cell whose mech is not -1).
 typedef struct      s_level
 {
   int             size_x;
@@ -263,6 +299,8 @@ typedef struct      s_level
   int             nb_props;
   t_door          *doors;
   int             nb_doors;
+  t_mech          *mechs;
+  int             nb_mechs;
 } t_level;
 
 // The player: its grid state (cell and facing), the animation towards it
@@ -355,6 +393,11 @@ void      update_doors(t_level *level, Uint64 now);
 bool      toggle_door(t_level *level, t_door *door, const t_player *player,
                       Uint64 now);
 t_door    *front_door(const t_player *player, const t_level *level);
+t_mech    *front_lever(const t_player *player, const t_level *level);
+bool      can_use(const t_player *player, const t_level *level);
+void      use_front(t_player *player, t_level *level, Uint64 now);
+void      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
+                       Uint64 now);
 bool      view_use_at(const t_level *level, const t_player *player,
                       float x, float y);
 int       hud_button_at(float x, float y);

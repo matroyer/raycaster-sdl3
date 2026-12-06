@@ -136,7 +136,7 @@ static bool   on_minimap(t_sdl *sdl, float x, float y)
 
 /*
 ** A click in the 3D view, at the window point (x, y), on what is in front
-** of the player (a door) uses it. Clicks on the HUD and the maps are not
+** of the player (a door, a lever) uses it. Clicks on the HUD and the maps are not
 ** in the view.
 */
 static void   click_view(t_game *game, float x, float y)
