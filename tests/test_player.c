@@ -108,8 +108,6 @@ static void   test_collide(t_level *level, t_player *player)
 */
 static void   test_turn(t_level *level, t_player *player)
 {
-  t_move      move;
-
   place_player(player, level, 4, 3, FACING_N);
   turn_player(player, SDL_PI_D / 2);
   check_view(player, 3 * SDL_PI_D / 2);         // west, -y
@@ -117,11 +115,8 @@ static void   test_turn(t_level *level, t_player *player)
   check_view(player, SDL_PI_D / 2);              // east, +y
   turn_player(player, -SDL_PI_D);
   check_view(player, 3 * SDL_PI_D / 2);
-  move = (t_move){0, 0, 1};
-  place_player(player, level, 4, 3, FACING_N);
-  update_player(player, level, &move, FRAME_NS, 0);
-  check_view(player, SDL_PI_D + TURN_SPEED * FRAME_NS / 1e9);
-  check_pos(player, 4.5, 3.5);
+  turn_player(player, 2 * SDL_PI_D + 0.5);
+  check_view(player, 3 * SDL_PI_D / 2 + 0.5);    // a full turn changes nothing
 }
 
 /*
@@ -133,29 +128,29 @@ static void   test_walk(t_level *level, t_player *player)
   t_move      move;
 
   place_player(player, level, 4, 3, FACING_N);
-  move = (t_move){1, 0, 0};
+  move = (t_move){1, 0};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - FRAME_DIST, 3.5);
-  move = (t_move){-1, 0, 0};
+  move = (t_move){-1, 0};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5, 3.5);
   // Facing north, the right is east, +y
-  move = (t_move){0, 1, 0};
+  move = (t_move){0, 1};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5, 3.5 + FRAME_DIST);
-  move = (t_move){0, -1, 0};
+  move = (t_move){0, -1};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5, 3.5);
-  move = (t_move){1, 1, 0};
+  move = (t_move){1, 1};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - FRAME_DIST / sqrt(2), 3.5 + FRAME_DIST / sqrt(2));
   // A stall of a second walks no further than MAX_FRAME_NS
   place_player(player, level, 4, 3, FACING_N);
-  move = (t_move){1, 0, 0};
+  move = (t_move){1, 0};
   update_player(player, level, &move, 1000000000, 0);
   check_pos(player, 4.5 - MOVE_SPEED * MAX_FRAME_NS / 1e9, 3.5);
   // Nothing held, nothing moves
-  move = (t_move){0, 0, 0};
+  move = (t_move){0, 0};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - MOVE_SPEED * MAX_FRAME_NS / 1e9, 3.5);
 }

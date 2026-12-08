@@ -62,10 +62,9 @@
 #define FACING_N        2
 #define FACING_W        3
 #define PLANE_LEN       0.66
-// Walking speed (cells per second) and turning speed with the arrow keys
-// (radians per second); the mouse turns MOUSE_SENS radians per pixel
+// Walking speed (cells per second); the mouse turns MOUSE_SENS radians per
+// pixel
 #define MOVE_SPEED      3.0
-#define TURN_SPEED      2.5
 #define MOUSE_SENS      0.0025
 // The player is a square of half side PLAYER_RADIUS for the collisions:
 // it fits in a corridor one cell wide, such as a door's
@@ -306,12 +305,11 @@ typedef struct      s_player
 } t_player;
 
 // The movement asked this frame, each -1, 0 or 1: forward (or back),
-// strafe to the right (or left), turn to the left (or right)
+// strafe to the right (or left)
 typedef struct      s_move
 {
   int             forward;
   int             strafe;
-  int             turn;
 } t_move;
 
 // One ray of the wall pass, cast for each screen column (see render.c).

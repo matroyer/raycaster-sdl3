@@ -74,8 +74,8 @@ void          render_frame(t_sdl *sdl)
 
 /*
 ** The movement asked by the keys held: W / S (or the up and down arrows)
-** walk forward and back, A / D strafe, the left and right arrows turn. The
-** letters are read by position, so on AZERTY they are Z / S and Q / D.
+** walk forward and back, A / D strafe. The letters are read by position,
+** so on AZERTY they are Z / S and Q / D. Turning is left to the mouse.
 */
 static void   read_move(t_move *move)
 {
@@ -85,7 +85,6 @@ static void   read_move(t_move *move)
   move->forward = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP])
     - (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]);
   move->strafe = keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A];
-  move->turn = keys[SDL_SCANCODE_LEFT] - keys[SDL_SCANCODE_RIGHT];
 }
 
 /*

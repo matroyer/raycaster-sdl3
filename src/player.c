@@ -177,7 +177,7 @@ void          move_player(t_player *player, t_level *level, double dx, double dy
 
 /*
 ** Applies move over the frame time dt (at most MAX_FRAME_NS), ending at
-** the time now: turns, then walks at MOVE_SPEED in the direction asked,
+** the time now: walks at MOVE_SPEED in the direction asked,
 ** diagonals included.
 */
 void          update_player(t_player *player, t_level *level, const t_move *move,
@@ -191,8 +191,6 @@ void          update_player(t_player *player, t_level *level, const t_move *move
   if (dt > MAX_FRAME_NS)
     dt = MAX_FRAME_NS;
   secs = dt / 1e9;
-  if (move->turn)
-    turn_player(player, move->turn * TURN_SPEED * secs);
   mx = player->dir_x * move->forward + player->dir_y * move->strafe;
   my = player->dir_y * move->forward - player->dir_x * move->strafe;
   len = sqrt(mx * mx + my * my);

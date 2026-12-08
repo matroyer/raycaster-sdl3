@@ -19,7 +19,6 @@ The player moves freely, first person shooter style, and turns with the mouse, w
 - `W` / `Up` Move forward
 - `S` / `Down` Move backward
 - `A` / `D` Strafe left / right
-- `Left` / `Right` Turn left / right
 - Mouse Turn
 - `Space` / `E` Use what the player looks at: open or close a door, pull a lever
 - `M` / `Tab` Open or close the map (which releases the mouse)
