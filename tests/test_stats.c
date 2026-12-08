@@ -203,6 +203,7 @@ static void   test_hud(void)
     return;
   }
   init_stats(&game.player.stats);
+  draw_border(&game.sdl);
   draw_hud(&game, 0);
   // The view's border in the color of the bar's corner, the view untouched
   // inside it, the bar's own pixels in its corner
@@ -217,21 +218,26 @@ static void   test_hud(void)
   CHECK_INT(game.sdl.buffer[(WIN_Y - 1) * WIN_X + WIN_X - 1], game.sdl.hud_bar[HUD_H * WIN_X - 1]);
   SDL_memcpy(plain, game.sdl.buffer, size);
   game.player.stats.score = 8888;
+  draw_border(&game.sdl);
   draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) != 0);
   init_stats(&game.player.stats);
+  draw_border(&game.sdl);
   draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) == 0);
   game.player.stats.keys = KEY_GOLD;
+  draw_border(&game.sdl);
   draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) != 0);
   init_stats(&game.player.stats);
   game.player.stats.health = 30;
+  draw_border(&game.sdl);
   draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) != 0);
   game.player.stats.keys = KEY_GOLD | KEY_SILVER;
   game.player.stats.score = SDL_MAX_SINT32;
   game.player.stats.ammo = -5;
+  draw_border(&game.sdl);
   draw_hud(&game, 0);
   SDL_free(plain);
   free_textures(&game.sdl);

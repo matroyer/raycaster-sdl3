@@ -164,6 +164,7 @@ void          raycaster(t_game *game)
     else
     {
       draw_minimap(game);
+      draw_border(&game->sdl);
       draw_weapon(game, now);
       draw_hud(game, now);
     }

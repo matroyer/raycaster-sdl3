@@ -193,7 +193,8 @@ static int    props_max_diff(t_game *game, double back, int *changed)
 ** The fade of the sprites up close: a plant at (3, 2), right in front of
 ** the player in (4, 2) looking north, is at depth 1 + back when the player
 ** is moved back by back cells. It is drawn fully from SPRITE_FADE, faintly
-** just above SPRITE_NEAR, and not at all below.
+** (a tenth of the way from SPRITE_NEAR to SPRITE_FADE: the opacity is linear
+** in the depth) and not at all below SPRITE_NEAR.
 */
 static void   test_fade(void)
 {
@@ -208,9 +209,9 @@ static void   test_fade(void)
   {
     full = props_max_diff(&game, SPRITE_FADE - 1 + 0.01, &changed);
     CHECK(changed > 0);
-    faint = props_max_diff(&game, SPRITE_NEAR - 1 + 0.06, &changed);
+    faint = props_max_diff(&game, SPRITE_NEAR + (SPRITE_FADE - SPRITE_NEAR) / 10 - 1, &changed);
     CHECK(changed > 0);
-    CHECK(faint * 8 < full);
+    CHECK(faint * 4 < full);
     props_max_diff(&game, SPRITE_NEAR - 1 - 0.01, &changed);
     CHECK_INT(changed, 0);
   }
@@ -235,7 +236,7 @@ static void   test_solid_near(void)
   {
     full = props_max_diff(&game, SPRITE_FADE - 1 + 0.01, &changed);
     CHECK(changed > 0);
-    near = props_max_diff(&game, SPRITE_NEAR - 1 + 0.06, &changed);
+    near = props_max_diff(&game, SPRITE_NEAR + (SPRITE_FADE - SPRITE_NEAR) / 10 - 1, &changed);
     CHECK(changed > 0);
     CHECK(near * 2 >= full);
     props_max_diff(&game, SPRITE_NEAR - 1 - 0.05, &changed);

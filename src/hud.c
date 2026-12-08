@@ -84,9 +84,10 @@ int           face_image(int health, Uint64 now)
 /*
 ** Draws the border around the 3D view, in the color of the bar's background,
 ** and the line along the inside of it: dark on the top and the left, light
-** on the bottom and the right.
+** on the bottom and the right. Drawn before the weapon, which comes out over
+** the bottom of it.
 */
-static void   draw_border(t_sdl *sdl)
+void          draw_border(t_sdl *sdl)
 {
   Uint32      color;
   Uint32      *pixel;
@@ -111,7 +112,7 @@ static void   draw_border(t_sdl *sdl)
 
 /*
 ** Draws the status bar over the bottom of the buffer, which the 3D view
-** does not touch, with the border of the view above it, then the stats over its boxes at the time now.
+** does not touch, then the stats over its boxes at the time now.
 */
 void          draw_hud(t_game *game, Uint64 now)
 {
@@ -122,7 +123,6 @@ void          draw_hud(t_game *game, Uint64 now)
   sdl = &game->sdl;
   stats = &game->player.stats;
   top = VIEW_H;
-  draw_border(sdl);
   SDL_memcpy(sdl->buffer + top * WIN_X, sdl->hud_bar, (size_t)HUD_H * WIN_X * sizeof(Uint32));
   draw_number(sdl, stats->score, HUD_SCORE_DIGITS, HUD_SCORE_X, top + HUD_NUM_Y);
   draw_number(sdl, stats->lives, HUD_LIVES_DIGITS, HUD_LIVES_X, top + HUD_NUM_Y);

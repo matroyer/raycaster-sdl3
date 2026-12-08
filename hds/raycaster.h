@@ -526,6 +526,7 @@ void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_images(t_sdl *sdl);
+void      draw_border(t_sdl *sdl);
 void      draw_hud(t_game *game, Uint64 now);
 int       face_image(int health, Uint64 now);
 void      draw_weapon(t_game *game, Uint64 now);
