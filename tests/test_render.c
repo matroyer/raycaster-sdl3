@@ -217,6 +217,37 @@ static void   test_fade(void)
 }
 
 /*
+** Solid sprites do not fade: a pillar where a plant would be is drawn as
+** strongly up close as from further away, even closer than SPRITE_NEAR
+** (which the player can get at a grazing angle).
+*/
+static void   test_solid_near(void)
+{
+  t_game      game;
+  int         full;
+  int         near;
+  int         changed;
+
+  if (load_game(&game, "texture w pics/concrete_wall.png\n"
+                "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n"
+                "sprite pillar pics/sprites/pillar.png solid\n"
+                "prop P . pillar\nstart 4 2 n\nmap\n11111\n1...1\n1...1\n"
+                "1.P.1\n1...1\n11111\n") != 0)
+    check_failed(__FILE__, __LINE__, "the pillar level does not load");
+  else
+  {
+    full = props_max_diff(&game, SPRITE_FADE - 1 + 0.01, &changed);
+    CHECK(changed > 0);
+    near = props_max_diff(&game, SPRITE_NEAR - 1 + 0.02, &changed);
+    CHECK(changed > 0);
+    CHECK(near * 2 >= full);
+    props_max_diff(&game, SPRITE_NEAR - 1 - 0.05, &changed);
+    CHECK(changed > 0);
+  }
+  free_game(&game);
+}
+
+/*
 ** The index of the first stairs of the level, or -1.
 */
 static int    find_stairs(const t_level *level)
@@ -303,5 +334,6 @@ void          test_render(void)
   test_smoke();
   test_zbuffer();
   test_fade();
+  test_solid_near();
   test_stairs();
 }

@@ -14,11 +14,15 @@
 #define ROOM  "start 4 3 n\nmap\n1111111\n1..P..1\n1.....1\n1..p..1\n" \
               "1.....1\n1111111\n"
 
-// A frame time short enough not to be clamped, and the distance walked in it
+// A frame time walked in a single step, and the distance walked in it
 #define FRAME_NS      40000000
 #define FRAME_DIST    (MOVE_SPEED * FRAME_NS / 1e9)
+// A slow frame, walked in several steps
+#define SLOW_NS       120000000
 
-_Static_assert(FRAME_NS <= MAX_FRAME_NS, "FRAME_NS must not be clamped");
+_Static_assert(FRAME_NS <= MAX_STEP_NS, "FRAME_NS must be a single step");
+_Static_assert(SLOW_NS > MAX_STEP_NS && SLOW_NS <= MAX_FRAME_NS,
+               "SLOW_NS must take several steps and not be clamped");
 
 /*
 ** Checks that the view looks along angle.
@@ -121,7 +125,8 @@ static void   test_turn(t_level *level, t_player *player)
 
 /*
 ** Walking: forward, back, strafing to the right of the view, diagonals at
-** the same speed, and long frames clamped to MAX_FRAME_NS.
+** the same speed, sprinting, slow frames walked in full and stalls
+** clamped to MAX_FRAME_NS.
 */
 static void   test_walk(t_level *level, t_player *player)
 {
@@ -153,7 +158,16 @@ static void   test_walk(t_level *level, t_player *player)
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - FRAME_DIST * SPRINT_MULT + FRAME_DIST * SPRINT_MULT / sqrt(2),
             3.5 + FRAME_DIST * SPRINT_MULT / sqrt(2));
-  // A stall of a second walks no further than MAX_FRAME_NS
+  // A slow frame walks as far as several fast ones
+  place_player(player, level, 4, 3, FACING_N);
+  move = (t_move){1, 0, false};
+  update_player(player, level, &move, SLOW_NS, 0);
+  check_pos(player, 4.5 - MOVE_SPEED * SLOW_NS / 1e9, 3.5);
+  // A stall of a second walks no further than MAX_FRAME_NS, sprinting too
+  place_player(player, level, 4, 3, FACING_N);
+  move = (t_move){1, 0, true};
+  update_player(player, level, &move, 1000000000, 0);
+  check_pos(player, 4.5 - MOVE_SPEED * SPRINT_MULT * MAX_FRAME_NS / 1e9, 3.5);
   place_player(player, level, 4, 3, FACING_N);
   move = (t_move){1, 0, false};
   update_player(player, level, &move, 1000000000, 0);

@@ -57,6 +57,7 @@ void          place_player(t_player *player, t_level *level, int x, int y,
   player->pos_x = x + 0.5;
   player->pos_y = y + 0.5;
   player->angle = facing * SDL_PI_D / 2;
+  player->pending_plate = -1;
   set_view(player);
   reveal_around(player, level);
 }
@@ -124,19 +125,22 @@ bool          can_occupy(const t_level *level, double x, double y)
 ** The player just entered their cell, at the time now: a plate triggers, a
 ** teleporter sends them to the center of its destination at once, keeping
 ** their angle (the destination does not act), stairs set the level's exit
-** for the main loop to change level.
+** for the main loop to change level. A plate driving a door the player is
+** still partly in (behind them, say) cannot trigger yet: it is kept in
+** pending_plate and retried as they move (see move_player). Returns
+** whether the player was teleported.
 */
-static void   enter_cell(t_player *player, t_level *level, Uint64 now)
+static bool   enter_cell(t_player *player, t_level *level, Uint64 now)
 {
   const t_cell *cell;
   t_mech      *mech;
 
   cell = level_cell(level, player->cell_x, player->cell_y);
   if (!cell || cell->mech < 0)
-    return;
+    return (false);
   mech = &level->mechs[cell->mech];
-  if (mech->type == MECH_PLATE)
-    trigger_mech(level, mech, player, now);
+  if (mech->type == MECH_PLATE && !trigger_mech(level, mech, player, now))
+    player->pending_plate = cell->mech;
   else if (mech->type == MECH_TELEPORT)
   {
     player->cell_x = mech->dest_x;
@@ -144,61 +148,87 @@ static void   enter_cell(t_player *player, t_level *level, Uint64 now)
     player->pos_x = mech->dest_x + 0.5;
     player->pos_y = mech->dest_y + 0.5;
     reveal_around(player, level);
+    return (true);
   }
   else if (mech->type == MECH_STAIRS)
     level->exit = cell->mech;
+  return (false);
+}
+
+/*
+** Follows the player's position into a new cell, if it changed: the
+** pending plate is dropped, the new cell is revealed around and acts (see
+** enter_cell). Returns whether the player was teleported.
+*/
+static bool   update_cell(t_player *player, t_level *level, Uint64 now)
+{
+  int         cx;
+  int         cy;
+
+  cx = (int)floor(player->pos_x);
+  cy = (int)floor(player->pos_y);
+  if (cx == player->cell_x && cy == player->cell_y)
+    return (false);
+  player->cell_x = cx;
+  player->cell_y = cy;
+  player->pending_plate = -1;
+  reveal_around(player, level);
+  return (enter_cell(player, level, now));
 }
 
 /*
 ** Moves the player by (dx, dy), at the time now, along x then along y,
 ** each only if the player can stand there, so that they slide along the
-** walls. Moves must stay shorter than PLAYER_RADIUS. When the player
-** changes cell, the new one is revealed around and acts (see enter_cell).
+** walls. Moves must stay shorter than PLAYER_RADIUS. Each axis checks for
+** a new cell, so a move across a cell's corner does not skip it; a
+** teleport ends the move. Then a pending plate is retried.
 */
 void          move_player(t_player *player, t_level *level, double dx, double dy,
                           Uint64 now)
 {
-  int         cx;
-  int         cy;
-
   if (can_occupy(level, player->pos_x + dx, player->pos_y))
     player->pos_x += dx;
+  if (update_cell(player, level, now))
+    return;
   if (can_occupy(level, player->pos_x, player->pos_y + dy))
     player->pos_y += dy;
-  cx = (int)floor(player->pos_x);
-  cy = (int)floor(player->pos_y);
-  if (cx == player->cell_x && cy == player->cell_y)
+  if (update_cell(player, level, now))
     return;
-  player->cell_x = cx;
-  player->cell_y = cy;
-  reveal_around(player, level);
-  enter_cell(player, level, now);
+  if (player->pending_plate >= 0
+      && trigger_mech(level, &level->mechs[player->pending_plate], player, now))
+    player->pending_plate = -1;
 }
 
 /*
-** Applies move over the frame time dt (at most MAX_FRAME_NS), ending at
-** the time now: walks at MOVE_SPEED (times SPRINT_MULT when sprinting) in
-** the direction asked, diagonals included.
+** Applies move over the frame time dt, ending at the time now: walks at
+** MOVE_SPEED (times SPRINT_MULT when sprinting) in the direction asked,
+** diagonals included. The time is walked in steps of at most MAX_STEP_NS,
+** so a slow frame walks as far as several fast ones; only MAX_FRAME_NS of
+** it count after a stall. Walking stops at stairs.
 */
 void          update_player(t_player *player, t_level *level, const t_move *move,
                             Uint64 dt, Uint64 now)
 {
-  double      dist;
+  double      speed;
   double      mx;
   double      my;
   double      len;
+  Uint64      step;
 
-  if (dt > MAX_FRAME_NS)
-    dt = MAX_FRAME_NS;
-  dist = dt / 1e9 * (move->sprint ? MOVE_SPEED * SPRINT_MULT : MOVE_SPEED);
   mx = player->dir_x * move->forward + player->dir_y * move->strafe;
   my = player->dir_y * move->forward - player->dir_x * move->strafe;
   len = sqrt(mx * mx + my * my);
   if (len == 0)
     return;
-  mx *= dist / len;
-  my *= dist / len;
-  move_player(player, level, mx, my, now);
+  speed = (move->sprint ? MOVE_SPEED * SPRINT_MULT : MOVE_SPEED) / len / 1e9;
+  if (dt > MAX_FRAME_NS)
+    dt = MAX_FRAME_NS;
+  while (dt > 0 && level->exit < 0)
+  {
+    step = SDL_min(dt, MAX_STEP_NS);
+    move_player(player, level, mx * speed * step, my * speed * step, now);
+    dt -= step;
+  }
 }
 
 /*

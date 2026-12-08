@@ -58,11 +58,13 @@ static void   sort_props(t_level *level, const t_player *player)
 ** The sprite is a cell tall, like a wall, and a cell wide: at depth d a
 ** cell spans WIN_X / (2 * |plane| * d) columns, |plane| being |det| as dir
 ** is a unit vector perpendicular to plane. Between SPRITE_FADE and
-** SPRITE_NEAR its opacity falls linearly to 0. Returns false when the
-** sprite is behind the player or closer than SPRITE_NEAR.
+** SPRITE_NEAR the opacity of a sprite that is not solid falls linearly to
+** 0. Returns false when the sprite is behind the player, or not solid and
+** closer than SPRITE_NEAR. A solid sprite does not fade: the player cannot
+** come closer than PLAYER_RADIUS to its cell.
 */
 static bool   project_prop(const t_player *player, const t_prop *prop,
-                           t_sprite_view *view)
+                           bool solid, t_sprite_view *view)
 {
   double      sx;
   double      sy;
@@ -75,10 +77,10 @@ static bool   project_prop(const t_player *player, const t_prop *prop,
   if (det == 0)
     return (false);
   view->depth = (player->plane_x * sy - player->plane_y * sx) / det;
-  if (view->depth <= SPRITE_NEAR)
+  if (view->depth <= (solid ? MIN_WALL_DIST : SPRITE_NEAR))
     return (false);
   view->fade = 256;
-  if (view->depth < SPRITE_FADE)
+  if (!solid && view->depth < SPRITE_FADE)
     view->fade = (Uint32)(256 * (view->depth - SPRITE_NEAR)
                           / (SPRITE_FADE - SPRITE_NEAR));
   cam = (player->dir_y * sx - player->dir_x * sy) / det;
@@ -153,7 +155,9 @@ void          draw_sprites(t_game *game, const double *zbuffer)
   sort_props(&game->level, &game->player);
   for (int i = 0; i < game->level.nb_props; i++)
   {
-    if (!project_prop(&game->player, &game->level.props[i], &view))
+    if (!project_prop(&game->player, &game->level.props[i],
+                      game->level.sprite_solid[game->level.props[i].sprite],
+                      &view))
       continue;
     view.tex = &game->sdl.sprite_tex[game->level.props[i].sprite];
     x_start = SDL_max(0, (int)ceil(view.left - 0.5));

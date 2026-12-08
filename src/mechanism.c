@@ -50,14 +50,15 @@ void          update_doors(t_level *level, Uint64 now)
 }
 
 /*
-** Whether the player's square (see can_occupy) overlaps cell (x, y).
+** Whether the player's square touches cell (x, y), counting the cells as
+** can_occupy does: an edge right on a cell's near border touches it.
 */
 static bool   player_in(const t_player *player, int x, int y)
 {
-  return (player->pos_x + PLAYER_RADIUS > x
-          && player->pos_x - PLAYER_RADIUS < x + 1
-          && player->pos_y + PLAYER_RADIUS > y
-          && player->pos_y - PLAYER_RADIUS < y + 1);
+  return (floor(player->pos_x - PLAYER_RADIUS) <= x
+          && floor(player->pos_x + PLAYER_RADIUS) >= x
+          && floor(player->pos_y - PLAYER_RADIUS) <= y
+          && floor(player->pos_y + PLAYER_RADIUS) >= y);
 }
 
 /*
@@ -80,7 +81,8 @@ bool          toggle_door(t_level *level, t_door *door, const t_player *player,
 /*
 ** The cell the player looks at: the first cell after theirs, along their
 ** direction, that is not a floor (a door, open or not, or a wall), if it
-** starts within USE_REACH of them, or NULL. Walks the grid like
+** starts within USE_REACH of them, or NULL. A solid sprite on the way
+** hides what is behind it: NULL too. Walks the grid like
 ** perform_dda in render.c.
 */
 t_cell        *aimed_cell(const t_player *player, const t_level *level)
@@ -121,6 +123,8 @@ t_cell        *aimed_cell(const t_player *player, const t_level *level)
     cell = level_cell(level, map_x, map_y);
     if (!cell || cell->type != CELL_FLOOR)
       return (cell);
+    if (cell->sprite >= 0 && level->sprite_solid[cell->sprite])
+      return (NULL);
   }
 }
 
@@ -208,15 +212,15 @@ static bool   target_blocked(t_level *level, const t_mech *mech,
 ** Triggers a lever (which flips and shows its other texture) or a plate:
 ** each of its targets, a door, slides the other way, or, a secret wall,
 ** opens. Nothing happens if a door it drives cannot close on the player,
-** so the lever and its doors stay in step.
+** so the lever and its doors stay in step. Returns whether it triggered.
 */
-void          trigger_mech(t_level *level, t_mech *mech, const t_player *player,
+bool          trigger_mech(t_level *level, t_mech *mech, const t_player *player,
                            Uint64 now)
 {
   t_cell      *cell;
 
   if (target_blocked(level, mech, player, now))
-    return;
+    return (false);
   if (mech->type == MECH_LEVER)
   {
     mech->on = !mech->on;
@@ -232,6 +236,7 @@ void          trigger_mech(t_level *level, t_mech *mech, const t_player *player,
     else if (cell->mech >= 0 && level->mechs[cell->mech].type == MECH_SECRET)
       open_secret(level, &level->mechs[cell->mech]);
   }
+  return (true);
 }
 
 /*

@@ -22,7 +22,8 @@
 #define MAX_SPRITES     32
 // Sprites fade out as they come closer than SPRITE_FADE (in cells, along
 // the view) and vanish at SPRITE_NEAR, so walking through a non solid one
-// does not blow it up to fill the screen. Solid ones never come that close.
+// does not blow it up to fill the screen. Solid ones do not fade: the
+// player can come close to them, but not through them.
 #define SPRITE_NEAR     0.2
 #define SPRITE_FADE     0.7
 // Cell types. A door is a floor cell with a sliding panel across its
@@ -70,15 +71,18 @@
 // The player is a square of half side PLAYER_RADIUS for the collisions:
 // it fits in a corridor one cell wide, such as a door's
 #define PLAYER_RADIUS   0.25
-// Longest frame time a move uses, so that a step stays shorter than
-// PLAYER_RADIUS after a stall and cannot go through a wall
-#define MAX_FRAME_NS    50000000
+// A frame's time is walked in steps of at most MAX_STEP_NS, so that a step
+// stays shorter than PLAYER_RADIUS and cannot go through a wall; only the
+// first MAX_FRAME_NS of a frame count, so a stall does not teleport the
+// player
+#define MAX_STEP_NS     50000000
+#define MAX_FRAME_NS    250000000
 // The player uses (Space or E) the door or lever they look at, if it is
 // within USE_REACH cells
 #define USE_REACH       1.0
 
-_Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_FRAME_NS / 1e9 < PLAYER_RADIUS,
-               "a step of MAX_FRAME_NS could go through a wall");
+_Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_STEP_NS / 1e9 < PLAYER_RADIUS,
+               "a step of MAX_STEP_NS could go through a wall");
 
 // The player carries the light: light_factor (color.c) falls off as
 // 1 / (1 + (d / LIGHT_FALLOFF)^2) with the distance d in cells, down to
@@ -291,7 +295,8 @@ typedef struct      s_level
 } t_level;
 
 // The player: the view drawn this frame (position, angle, direction,
-// camera plane) and the cell of the position
+// camera plane), the cell of the position, and the plate the player
+// stands on that could not trigger yet (an index in mechs, or -1)
 typedef struct      s_player
 {
   double          pos_x;
@@ -303,10 +308,11 @@ typedef struct      s_player
   double          plane_y;
   int             cell_x;
   int             cell_y;
+  int             pending_plate;
 } t_player;
 
-// The movement asked this frame, each -1, 0 or 1: forward (or back),
-// strafe to the right (or left), and whether the player sprints
+// The movement asked this frame: forward (or back) and strafe to the right
+// (or left), each -1, 0 or 1, and whether the player sprints
 typedef struct      s_move
 {
   int             forward;
@@ -389,7 +395,7 @@ t_door    *front_door(const t_player *player, const t_level *level);
 t_mech    *front_lever(const t_player *player, const t_level *level);
 bool      can_use(const t_player *player, const t_level *level);
 void      use_front(t_player *player, t_level *level, Uint64 now);
-void      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
+bool      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
                        Uint64 now);
 int       take_stairs(t_game *game);
 

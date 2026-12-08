@@ -95,6 +95,52 @@ static void   test_no_crush(t_level *level, t_player *player)
 }
 
 /*
+** A lever at (0, 1), seen across the corner of the cell (1, 1) from
+** (1.5, 0.7), 0.83 away: a pillar in that cell hides it, a floor does not.
+*/
+static void   aim_lever(t_player *player, const char *text, bool seen)
+{
+  t_level     level;
+
+  if (parse_text(&level, text) == 0)
+  {
+    place_player(player, &level, 1, 0, FACING_N);
+    player->pos_y = 0.7;
+    turn_player(player, atan2(0.8, -0.6) - SDL_PI_D);
+    CHECK((front_lever(player, &level) != NULL) == seen);
+  }
+  else
+    check_failed(__FILE__, __LINE__, "the lever level does not parse");
+  free_level(&level);
+}
+
+static void   test_aim_hidden(t_player *player)
+{
+  aim_lever(player, "lever L t t\nstart 1 0 n\nmap\n.L\n..\n", true);
+  aim_lever(player, "lever L t t\nstart 1 0 n\nmap\n.L\n.P\n", false);
+}
+
+/*
+** A door does not close on a player whose edge lies right on its border:
+** can_occupy counts that as touching it, so the door must too.
+*/
+static void   test_edge(t_level *level, t_player *player)
+{
+  t_door      *door;
+
+  door = &level->doors[0];
+  door->target = true;
+  door->open = 1;
+  place_player(player, level, 1, 2, FACING_S);
+  walk(player, level, 1, 0.25, 0);
+  CHECK_NEAR(player->pos_x, 2 - PLAYER_RADIUS, 0);
+  CHECK(!toggle_door(level, door, player, T0));
+  walk(player, level, 1, -0.01, 0);
+  CHECK(toggle_door(level, door, player, T0));
+  door->open = 0;
+}
+
+/*
 ** Only what the player looks at within USE_REACH can be used: a door
 ** turned away from, or too far, cannot.
 */
@@ -124,6 +170,7 @@ static void   test_aim(t_level *level, t_player *player)
   else
     check_failed(__FILE__, __LINE__, "the hall does not parse");
   free_level(&hall);
+  test_aim_hidden(player);
 }
 
 // The mechanisms:
@@ -221,6 +268,69 @@ static void   test_teleport(t_level *level, t_player *player)
   CHECK_NEAR(player->pos_y, 5.3, 1e-9);
 }
 
+/*
+** A trap: a plate right behind a door it drives. Walking through the open
+** door onto the plate, the player is still partly in the door: the plate
+** waits, and closes the door once the player is out of it.
+**   row 0  1.1   start (0, 1), facing south
+**   row 1  1D1   the door
+**   row 2  1+1   the plate
+**   row 3  1.1
+*/
+static void   test_trap(t_player *player)
+{
+  t_level     level;
+  t_door      *door;
+
+  if (parse_text(&level, "plate + .\nlink 2 1 1 1\nstart 0 1 s\nmap\n"
+                 "1.1\n1D1\n1+1\n1.1\n") != 0)
+  {
+    check_failed(__FILE__, __LINE__, "the trap does not parse");
+    free_level(&level);
+    return;
+  }
+  door = &level.doors[0];
+  door->target = true;
+  door->open = 1;
+  init_player(player, &level);
+  walk(player, &level, 8, 0.2, 0);
+  CHECK_INT(player->cell_x, 2);
+  CHECK(door->target);
+  CHECK_INT(player->pending_plate, level_cell(&level, 2, 1)->mech);
+  walk(player, &level, 1, 0.2, 0);
+  CHECK(!door->target);
+  CHECK_INT(player->pending_plate, -1);
+  free_level(&level);
+}
+
+/*
+** A move across the corner of a plate's cell, in it after the move along
+** x and out of it after the one along y, still triggers it.
+**   row 0  ...S   the secret wall (0, 3)
+**   row 1  .+..   the plate (1, 1)
+**   row 2  ....
+*/
+static void   test_corner(t_player *player)
+{
+  t_level     level;
+
+  if (parse_text(&level, "plate + .\nsecret S 1 .\nlink 1 1 0 3\n"
+                 "start 0 0 s\nmap\n...S\n.+..\n....\n") != 0)
+  {
+    check_failed(__FILE__, __LINE__, "the corner level does not parse");
+    free_level(&level);
+    return;
+  }
+  place_player(player, &level, 0, 1, FACING_S);
+  player->pos_x = 0.95;
+  player->pos_y = 1.92;
+  move_player(player, &level, 0.1, 0.1, T0);
+  CHECK_INT(player->cell_x, 1);
+  CHECK_INT(player->cell_y, 2);
+  CHECK_INT(level_cell(&level, 0, 3)->type, CELL_FLOOR);
+  free_level(&level);
+}
+
 void          test_mechanism(void)
 {
   t_level     level;
@@ -233,6 +343,7 @@ void          test_mechanism(void)
     test_open(&level, &player);
     test_no_crush(&level, &player);
     test_aim(&level, &player);
+    test_edge(&level, &player);
   }
   free_level(&level);
   if (parse_text(&level, MECHS) != 0)
@@ -244,4 +355,6 @@ void          test_mechanism(void)
     test_teleport(&level, &player);
   }
   free_level(&level);
+  test_trap(&player);
+  test_corner(&player);
 }
