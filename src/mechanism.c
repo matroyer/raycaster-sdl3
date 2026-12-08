@@ -82,45 +82,19 @@ bool          toggle_door(t_level *level, t_door *door, const t_player *player,
 ** The cell the player looks at: the first cell after theirs, along their
 ** direction, that is not a floor (a door, open or not, or a wall), if it
 ** starts within USE_REACH of them, or NULL. A solid sprite on the way
-** hides what is behind it: NULL too. Walks the grid like
-** perform_dda in render.c.
+** hides what is behind it: NULL too (see dda_start).
 */
 t_cell        *aimed_cell(const t_player *player, const t_level *level)
 {
-  double      delta_x;
-  double      delta_y;
-  double      side_x;
-  double      side_y;
-  double      dist;
+  t_dda       dda;
   t_cell      *cell;
-  int         map_x;
-  int         map_y;
 
-  map_x = player->cell_x;
-  map_y = player->cell_y;
-  delta_x = player->dir_x == 0 ? INFINITY : fabs(1 / player->dir_x);
-  delta_y = player->dir_y == 0 ? INFINITY : fabs(1 / player->dir_y);
-  side_x = (player->dir_x < 0 ? player->pos_x - map_x
-            : map_x + 1.0 - player->pos_x) * delta_x;
-  side_y = (player->dir_y < 0 ? player->pos_y - map_y
-            : map_y + 1.0 - player->pos_y) * delta_y;
+  dda_start(&dda, player);
   while (true)
   {
-    if (side_x < side_y)
-    {
-      dist = side_x;
-      side_x += delta_x;
-      map_x += player->dir_x < 0 ? -1 : 1;
-    }
-    else
-    {
-      dist = side_y;
-      side_y += delta_y;
-      map_y += player->dir_y < 0 ? -1 : 1;
-    }
-    if (dist > USE_REACH)
+    if (dda_next(&dda) > USE_REACH)
       return (NULL);
-    cell = level_cell(level, map_x, map_y);
+    cell = level_cell(level, dda.map_x, dda.map_y);
     if (!cell || cell->type != CELL_FLOOR)
       return (cell);
     if (cell->sprite >= 0 && level->sprite_solid[cell->sprite])

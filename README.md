@@ -21,13 +21,14 @@ The player moves freely, first person shooter style, and turns with the mouse, w
 - `Shift` Sprint
 - `A` / `D` Strafe left / right
 - Mouse Turn
+- Left click Fire (hold to keep firing)
 - `Space` / `E` Use what the player looks at: open or close a door, pull a lever
 - `M` / `Tab` Open or close the map (which releases the mouse)
 - `Escape` Close the map, or the game
 
 The letter keys are read by position: on AZERTY they are `Z` / `S`, `Q` / `D` and `E`. The player slides along the walls.
 
-The status bar at the bottom shows the score, lives, health, ammunition and keys. Walking onto a medkit, ammo, a treasure or a key picks it up (a medkit or ammo stays where it is when the player is full); a gold or silver door only opens, with `Space` / `E`, for a player holding the key of its color.
+The weapon, a pistol, is in hand at the bottom of the view and costs one ammunition per shot; there is nothing to hit yet. The status bar at the bottom shows the score, lives, health, ammunition and keys. Walking onto a medkit, ammo, a treasure or a key picks it up (a medkit or ammo stays where it is when the player is full); a gold or silver door only opens, with `Space` / `E`, for a player holding the key of its color.
 
 Doors slide aside, and can only be walked through once fully open; some only move through a lever or a pressure plate. Plates also open secret walls, teleporters send the player elsewhere in the level, and stairs lead to another level.
 

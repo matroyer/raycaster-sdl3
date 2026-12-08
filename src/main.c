@@ -104,7 +104,8 @@ static void   set_map_open(t_sdl *sdl, bool open)
 ** Keys and mouse. Moving is read from the keys held each frame (see
 ** read_move); here, the mouse turns the view, Space or E uses what the
 ** player looks at, M or Tab opens and closes the full screen map, Escape
-** closes it, or quits when it is closed. Clicks do nothing yet.
+** closes it, or quits when it is closed. The left click fires (and holding
+** it keeps firing, see raycaster).
 */
 int           handle_events(t_game *game)
 {
@@ -116,6 +117,9 @@ int           handle_events(t_game *game)
       return (-1);
     if (event.type == SDL_EVENT_MOUSE_MOTION && !game->sdl.map_open)
       turn_player(&game->player, -event.motion.xrel * MOUSE_SENS);
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
+        && event.button.button == SDL_BUTTON_LEFT && !game->sdl.map_open)
+      fire_weapon(&game->player, SDL_GetTicksNS());
     if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat)
       continue;
     if (event.key.key == SDLK_ESCAPE && !game->sdl.map_open)
@@ -148,6 +152,8 @@ void          raycaster(t_game *game)
     if (!game->sdl.map_open)
       read_move(&move);
     update_player(&game->player, &game->level, &move, now - last, now);
+    if (!game->sdl.map_open && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK))
+      fire_weapon(&game->player, now);
     last = now;
     if (game->level.exit >= 0)
       take_stairs(game);
@@ -158,6 +164,7 @@ void          raycaster(t_game *game)
     else
     {
       draw_minimap(game);
+      draw_weapon(game, now);
       draw_hud(game);
     }
     render_frame(&game->sdl);

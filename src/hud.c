@@ -28,6 +28,18 @@ static void   blit(t_sdl *sdl, const Uint32 *src, int src_pitch, int w, int h,
 }
 
 /*
+** Draws the weapon in hand at the time now, at the bottom center of the 3D
+** view, over everything else in it.
+*/
+void          draw_weapon(t_game *game, Uint64 now)
+{
+  blit(&game->sdl, game->sdl.weapon_img
+       + weapon_frame(&game->player, now) * WEAPON_W,
+       WEAPON_FRAMES * WEAPON_W, WEAPON_W, WEAPON_H,
+       (WIN_X - WEAPON_W) / 2, VIEW_H - WEAPON_H);
+}
+
+/*
 ** Draws value (at least 0) in decimal, centered on the column cx, its
 ** digits starting at the row y.
 */

@@ -366,7 +366,7 @@ static int    load_hud_image(const char *base_path, const char *file, int w,
 
 /*
 ** Loads the images of the status bar (see hud.c): the bar, the digits and
-** the keys.
+** the keys, and the weapon's frames.
 */
 int           load_hud_images(t_sdl *sdl)
 {
@@ -379,7 +379,10 @@ int           load_hud_images(t_sdl *sdl)
                             10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits)
           || load_hud_image(base_path, "pics/hud/keys.png",
                             NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE,
-                            &sdl->hud_keys) ? -1 : 0);
+                            &sdl->hud_keys)
+          || load_hud_image(base_path, "pics/hud/pistol.png",
+                            WEAPON_FRAMES * WEAPON_W, WEAPON_H,
+                            &sdl->weapon_img) ? -1 : 0);
 }
 
 /*
@@ -419,5 +422,7 @@ void          free_textures(t_sdl *sdl)
   sdl->hud_digits = NULL;
   SDL_free(sdl->hud_keys);
   sdl->hud_keys = NULL;
+  SDL_free(sdl->weapon_img);
+  sdl->weapon_img = NULL;
   free_level_textures(sdl);
 }

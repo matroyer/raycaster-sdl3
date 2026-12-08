@@ -54,7 +54,8 @@ int           main(void)
     {"color", test_color},
     {"render", test_render},
     {"mechanism", test_mechanism},
-    {"stats", test_stats}
+    {"stats", test_stats},
+    {"weapon", test_weapon}
   };
   int         failures;
 

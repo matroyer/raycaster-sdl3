@@ -104,6 +104,22 @@ _Static_assert(VIEW_H % 2 == 0, "VIEW_H must be even");
 // within USE_REACH cells
 #define USE_REACH       1.0
 
+// Weapon (see weapon.c): the left click fires, if the player has
+// ammunition, at most once every FIRE_NS. The weapon in hand is drawn at the
+// bottom center of the view from pics/hud/pistol.png, WEAPON_FRAMES square
+// frames of WEAPON_W x WEAPON_H side by side (rest, then the frames of the
+// shot, each lasting WEAPON_FRAME_NS)
+#define FIRE_NS         320000000
+#define WEAPON_W        256
+#define WEAPON_H        256
+#define WEAPON_FRAMES   4
+#define WEAPON_FRAME_NS 80000000
+
+_Static_assert((WEAPON_FRAMES - 1) * WEAPON_FRAME_NS <= FIRE_NS,
+               "a shot's animation must end before the next shot");
+_Static_assert(WEAPON_W <= WIN_X && WEAPON_H <= VIEW_H,
+               "the weapon does not fit in the view");
+
 _Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_STEP_NS / 1e9 < PLAYER_RADIUS,
                "a step of MAX_STEP_NS could go through a wall");
 
@@ -234,6 +250,7 @@ typedef struct      s_sdl
   Uint32          *hud_bar;
   Uint32          *hud_digits;
   Uint32          *hud_keys;
+  Uint32          *weapon_img;
   bool            map_open;
 } t_sdl;
 
@@ -353,6 +370,27 @@ typedef struct      s_level
   int             exit;
 } t_level;
 
+// The weapon in hand: whether it fired, and when (see weapon.c)
+typedef struct      s_weapon
+{
+  bool            shot;
+  Uint64          shot_time;
+} t_weapon;
+
+// A walk through the grid from the player's cell along their direction,
+// cell by cell (see dda.c, like perform_dda in render.c)
+typedef struct      s_dda
+{
+  int             map_x;
+  int             map_y;
+  int             step_x;
+  int             step_y;
+  double          delta_x;
+  double          delta_y;
+  double          side_x;
+  double          side_y;
+} t_dda;
+
 // What the player carries, shown by the status bar: health, ammunition,
 // score, lives and the keys held (a mask of KEY_*)
 typedef struct      s_stats
@@ -380,6 +418,7 @@ typedef struct      s_player
   int             cell_y;
   int             pending_plate;
   t_stats         stats;
+  t_weapon        weapon;
 } t_player;
 
 // The movement asked this frame: forward (or back) and strafe to the right
@@ -452,6 +491,12 @@ void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_images(t_sdl *sdl);
 void      draw_hud(t_game *game);
+void      draw_weapon(t_game *game, Uint64 now);
+void      dda_start(t_dda *dda, const t_player *player);
+double    dda_next(t_dda *dda);
+bool      fire_weapon(t_player *player, Uint64 now);
+int       weapon_frame(const t_player *player, Uint64 now);
+double    shot_range(const t_player *player, const t_level *level);
 void      init_stats(t_stats *stats);
 bool      pick_up(t_stats *stats, int item, int amount);
 void      cast_column(const t_level *level, const t_player *player,
