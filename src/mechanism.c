@@ -8,21 +8,12 @@
 ** The things of the level the player acts on. A door slides open or
 ** closed at a constant speed, a full slide taking DOOR_ANIM_NS: it is
 ** toggled from wherever it is, so toggling it halfway makes it slide back.
-** The player uses what is in the cell in front of them (ACT_USE), with
-** Space or a click on it in the 3D view: a door that is not linked, or a
-** lever. Levers and plates toggle their targets: doors slide the other
+** The player uses (Space or E) what they look at, within USE_REACH: a
+** door that is not linked, or a lever. Levers and plates toggle their targets: doors slide the other
 ** way, secret walls open for good. Plates, teleporters and stairs act
-** when the player arrives on them (see player.c); stairs leave it to the
+** when the player enters them (see player.c); stairs leave it to the
 ** main loop to change level (take_stairs).
 */
-
-// Part of a wall face, around its center, that a click on a lever must hit
-// (the lever and its plate, in the middle of the texture)
-#define LEVER_HIT       0.3
-
-// Cell offset towards each facing, as in player.c
-static const int g_front_x[4] = {1, 0, -1, 0};
-static const int g_front_y[4] = {0, 1, 0, -1};
 
 /*
 ** A door can be walked through once it has fully slid open.
@@ -59,19 +50,20 @@ void          update_doors(t_level *level, Uint64 now)
 }
 
 /*
-** Whether the player stands in, or is stepping out of, cell (x, y).
+** Whether the player's square (see can_occupy) overlaps cell (x, y).
 */
 static bool   player_in(const t_player *player, int x, int y)
 {
-  if (player->cell_x == x && player->cell_y == y)
-    return (true);
-  return (player->moving && !player->bumping
-          && (int)player->from_x == x && (int)player->from_y == y);
+  return (player->pos_x + PLAYER_RADIUS > x
+          && player->pos_x - PLAYER_RADIUS < x + 1
+          && player->pos_y + PLAYER_RADIUS > y
+          && player->pos_y - PLAYER_RADIUS < y + 1);
 }
 
 /*
 ** Makes the door slide the other way from where it is, at the time now.
-** A door does not close on the player. Returns whether it toggled.
+** A door does not close on the player, even partly in it. Returns whether
+** it toggled.
 */
 bool          toggle_door(t_level *level, t_door *door, const t_player *player,
                           Uint64 now)
@@ -85,41 +77,82 @@ bool          toggle_door(t_level *level, t_door *door, const t_player *player,
   return (true);
 }
 
-static t_cell *front_cell(const t_player *player, const t_level *level)
+/*
+** The cell the player looks at: the first cell after theirs, along their
+** direction, that is not a floor (a door, open or not, or a wall), if it
+** starts within USE_REACH of them, or NULL. Walks the grid like
+** perform_dda in render.c.
+*/
+t_cell        *aimed_cell(const t_player *player, const t_level *level)
 {
-  return (level_cell(level, player->cell_x + g_front_x[player->facing],
-                     player->cell_y + g_front_y[player->facing]));
+  double      delta_x;
+  double      delta_y;
+  double      side_x;
+  double      side_y;
+  double      dist;
+  t_cell      *cell;
+  int         map_x;
+  int         map_y;
+
+  map_x = player->cell_x;
+  map_y = player->cell_y;
+  delta_x = player->dir_x == 0 ? INFINITY : fabs(1 / player->dir_x);
+  delta_y = player->dir_y == 0 ? INFINITY : fabs(1 / player->dir_y);
+  side_x = (player->dir_x < 0 ? player->pos_x - map_x
+            : map_x + 1.0 - player->pos_x) * delta_x;
+  side_y = (player->dir_y < 0 ? player->pos_y - map_y
+            : map_y + 1.0 - player->pos_y) * delta_y;
+  while (true)
+  {
+    if (side_x < side_y)
+    {
+      dist = side_x;
+      side_x += delta_x;
+      map_x += player->dir_x < 0 ? -1 : 1;
+    }
+    else
+    {
+      dist = side_y;
+      side_y += delta_y;
+      map_y += player->dir_y < 0 ? -1 : 1;
+    }
+    if (dist > USE_REACH)
+      return (NULL);
+    cell = level_cell(level, map_x, map_y);
+    if (!cell || cell->type != CELL_FLOOR)
+      return (cell);
+  }
 }
 
 /*
-** The door in the cell in front of the player, or NULL.
+** The door the player looks at (see aimed_cell), or NULL.
 */
 t_door        *front_door(const t_player *player, const t_level *level)
 {
   const t_cell *cell;
 
-  cell = front_cell(player, level);
+  cell = aimed_cell(player, level);
   if (!cell || cell->type != CELL_DOOR)
     return (NULL);
   return (&level->doors[cell->door]);
 }
 
 /*
-** The lever in the cell in front of the player, or NULL.
+** The lever the player looks at (see aimed_cell), or NULL.
 */
 t_mech        *front_lever(const t_player *player, const t_level *level)
 {
   const t_cell *cell;
 
-  cell = front_cell(player, level);
+  cell = aimed_cell(player, level);
   if (!cell || cell->mech < 0 || level->mechs[cell->mech].type != MECH_LEVER)
     return (NULL);
   return (&level->mechs[cell->mech]);
 }
 
 /*
-** Whether there is something to use in front of the player: a door that
-** no lever or plate drives, or a lever.
+** Whether the player looks at something to use: a door that no lever or
+** plate drives, or a lever.
 */
 bool          can_use(const t_player *player, const t_level *level)
 {
@@ -202,7 +235,7 @@ void          trigger_mech(t_level *level, t_mech *mech, const t_player *player,
 }
 
 /*
-** Uses what is in front of the player, at the time now (see can_use).
+** Uses what the player looks at, at the time now (see can_use).
 */
 void          use_front(t_player *player, t_level *level, Uint64 now)
 {
@@ -215,19 +248,6 @@ void          use_front(t_player *player, t_level *level, Uint64 now)
     toggle_door(level, door, player, now);
   else if (lever)
     trigger_mech(level, lever, player, now);
-}
-
-/*
-** Whether the player can stand on cell (x, y) of level: a floor that no
-** solid sprite blocks.
-*/
-static bool   can_stand(const t_level *level, int x, int y)
-{
-  const t_cell *cell;
-
-  cell = level_cell(level, x, y);
-  return (cell && cell->type == CELL_FLOOR
-          && (cell->sprite < 0 || !level->sprite_solid[cell->sprite]));
 }
 
 /*
@@ -255,7 +275,7 @@ int           take_stairs(t_game *game)
     free_level(&next);
     return (-1);
   }
-  if (can_stand(&next, stairs->dest_x, stairs->dest_y))
+  if (cell_walkable(&next, stairs->dest_x, stairs->dest_y))
     place_player(&game->player, &next, stairs->dest_x, stairs->dest_y,
                  stairs->dest_facing);
   else
@@ -272,50 +292,4 @@ int           take_stairs(t_game *game)
   game->sdl.sprite_tex = images.sprite_tex;
   game->sdl.nb_sprite_tex = images.nb_sprite_tex;
   return (0);
-}
-
-/*
-** Whether the screen point (x, y) is on what can be used in front of the
-** player (see can_use). A door's panel is a cell wide and a cell tall,
-** across the middle of the next cell, so it projects like a sprite at the
-** center of that cell (see project_prop in sprite.c); the whole frame of
-** the door counts, open or not, so an open door can be clicked to close
-** it. A lever is on the face of the next cell turned to the player, half
-** a cell closer, in the LEVER_HIT middle part of it. Nothing can stand
-** between the player and the next cell.
-*/
-bool          view_use_at(const t_level *level, const t_player *player,
-                          float x, float y)
-{
-  double      sx;
-  double      sy;
-  double      det;
-  double      depth;
-  double      center;
-  double      half_w;
-  double      half_h;
-  double      part;
-
-  if (!can_use(player, level))
-    return (false);
-  part = 1;
-  sx = player->cell_x + 0.5 + g_front_x[player->facing] - player->pos_x;
-  sy = player->cell_y + 0.5 + g_front_y[player->facing] - player->pos_y;
-  if (front_lever(player, level))
-  {
-    sx -= g_front_x[player->facing] * 0.5;
-    sy -= g_front_y[player->facing] * 0.5;
-    part = LEVER_HIT;
-  }
-  det = player->plane_x * player->dir_y - player->dir_x * player->plane_y;
-  if (det == 0)
-    return (false);
-  depth = (player->plane_x * sy - player->plane_y * sx) / det;
-  if (depth <= 0)
-    return (false);
-  center = WIN_X / 2.0 * (1 + (player->dir_y * sx - player->dir_x * sy)
-                          / det / depth);
-  half_w = part * WIN_X / (4 * fabs(det) * depth);
-  half_h = part * WIN_Y / (2 * depth);
-  return (fabs(x - center) <= half_w && fabs(y - WIN_Y / 2.0) <= half_h);
 }

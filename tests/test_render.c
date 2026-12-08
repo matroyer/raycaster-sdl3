@@ -49,12 +49,7 @@ static void   test_smoke(void)
     CHECK_INT(game.sdl.nb_sprite_tex, game.level.nb_sprites);
     for (int facing = 0; facing < 4; facing++)
     {
-      game.player.facing = facing;
-      game.player.to_angle = facing * SDL_PI_D / 2;
-      game.player.dir_x = cos(game.player.to_angle);
-      game.player.dir_y = sin(game.player.to_angle);
-      game.player.plane_x = PLANE_LEN * game.player.dir_y;
-      game.player.plane_y = -PLANE_LEN * game.player.dir_x;
+      turn_player(&game.player, SDL_PI_D / 2 + 0.1 * facing);
       render_scene(&game);
       draw_minimap(&game);
       render_scene(&game);
@@ -68,12 +63,13 @@ static void   test_smoke(void)
 }
 
 /*
-** Renders the level's start view with and without its props, its doors
-** open by door_open, and returns whether the buffers differ; *center tells
-** whether the middle column differs.
+** Renders the level's start view, the player moved forward by forward
+** cells, with and without its props, its doors open by door_open, and
+** returns whether the buffers differ; *center tells whether the middle
+** column differs.
 */
 static bool   props_change_view(const char *text, double door_open,
-                                bool *center)
+                                double forward, bool *center)
 {
   t_game      game;
   Uint32      *without;
@@ -90,6 +86,10 @@ static bool   props_change_view(const char *text, double door_open,
   {
     for (int i = 0; i < game.level.nb_doors; i++)
       game.level.doors[i].open = door_open;
+    game.player.pos_x += forward * game.player.dir_x;
+    game.player.pos_y += forward * game.player.dir_y;
+    game.player.cell_x = (int)floor(game.player.pos_x);
+    game.player.cell_y = (int)floor(game.player.pos_y);
     nb_props = game.level.nb_props;
     game.level.nb_props = 0;
     render_scene(&game);
@@ -114,7 +114,8 @@ static bool   props_change_view(const char *text, double door_open,
 ** looking north: a barrel in the open is drawn in the middle of the view,
 ** a pillar right behind a wall is hidden entirely (the pillar's image is
 ** narrower than the wall in front of it). A barrel behind a door is hidden
-** while it is closed, and seen through it once it is open.
+** while it is closed, and seen through it once it is open, also from
+** inside the door's cell.
 */
 static void   test_zbuffer(void)
 {
@@ -130,17 +131,19 @@ static void   test_zbuffer(void)
 
   if (SDL_asprintf(&text, "%s11111\n1...1\n1.B.1\n1...1\n1...1\n11111\n", head) < 0)
     return;
-  CHECK(props_change_view(text, 0, &center));
+  CHECK(props_change_view(text, 0, 0, &center));
   CHECK(center);
   SDL_free(text);
   if (SDL_asprintf(&text, "%s11111\n1.P.1\n1.1.1\n1...1\n1...1\n11111\n", head) < 0)
     return;
-  CHECK(!props_change_view(text, 0, &center));
+  CHECK(!props_change_view(text, 0, 0, &center));
   SDL_free(text);
   if (SDL_asprintf(&text, "%s11111\n1.B.1\n11D11\n1...1\n1...1\n11111\n", head) < 0)
     return;
-  CHECK(!props_change_view(text, 0, &center));
-  CHECK(props_change_view(text, 1, &center));
+  CHECK(!props_change_view(text, 0, 0, &center));
+  CHECK(props_change_view(text, 1, 0, &center));
+  CHECK(center);
+  CHECK(props_change_view(text, 1, 2, &center));
   CHECK(center);
   SDL_free(text);
 }
@@ -249,13 +252,12 @@ static void   test_stairs(void)
     check_failed(__FILE__, __LINE__, "the level does not load");
   else
   {
-    // Stepping onto the stairs sets the exit
+    // Walking onto the stairs sets the exit
     stairs = &game.level.mechs[find_stairs(&game.level)];
     place_player(&game.player, &game.level, stairs->x - 1, stairs->y,
                  FACING_S);
-    player_action(&game.player, &game.level, ACT_FORWARD);
-    game.player.anim_start -= MOVE_ANIM_NS;
-    update_player(&game.player, &game.level);
+    for (int i = 0; i < 3; i++)
+      move_player(&game.player, &game.level, 0.2, 0, 0);
     CHECK_INT(game.level.exit, find_stairs(&game.level));
     CHECK_INT(take_stairs(&game), 0);
     CHECK_INT(game.level.exit, -1);
@@ -264,8 +266,7 @@ static void   test_stairs(void)
     CHECK_INT(game.sdl.nb_sprite_tex, game.level.nb_sprites);
     CHECK_INT(game.player.cell_x, 1);
     CHECK_INT(game.player.cell_y, 2);
-    CHECK_INT(game.player.facing, FACING_E);
-    CHECK(!game.player.moving);
+    CHECK_NEAR(game.player.angle, FACING_E * SDL_PI_D / 2, 1e-9);
     CHECK(level_cell(&game.level, 1, 2)->explored);
     draw_all(&game);
     // Back up
@@ -274,7 +275,7 @@ static void   test_stairs(void)
     CHECK_INT(game.level.size_x, 24);
     CHECK_INT(game.player.cell_x, 21);
     CHECK_INT(game.player.cell_y, 22);
-    CHECK_INT(game.player.facing, FACING_N);
+    CHECK_NEAR(game.player.angle, FACING_N * SDL_PI_D / 2, 1e-9);
     draw_all(&game);
     // Blocked stairs: the level stays
     stairs = &game.level.mechs[find_stairs(&game.level)];

@@ -52,7 +52,6 @@ int           main(void)
     {"level", test_level},
     {"player", test_player},
     {"color", test_color},
-    {"hud", test_hud},
     {"render", test_render},
     {"mechanism", test_mechanism}
   };

@@ -21,28 +21,6 @@ static const char *g_minimap_files[NB_MINIMAP_ICONS] =
 };
 
 /*
-** HUD button icons: pics/hud/<button><state>.png, one per ACT_* action and
-** HUD_* state.
-*/
-static const char *g_hud_buttons[NB_ACTIONS] =
-{
-  [ACT_TURN_LEFT] = "turn_left",
-  [ACT_FORWARD] = "move_forward",
-  [ACT_TURN_RIGHT] = "turn_right",
-  [ACT_STRAFE_LEFT] = "strafe_left",
-  [ACT_BACK] = "move_back",
-  [ACT_STRAFE_RIGHT] = "strafe_right"
-};
-
-static const char *g_hud_states[NB_HUD_STATES] =
-{
-  [HUD_NORMAL] = "",
-  [HUD_HOVER] = "_hover",
-  [HUD_PRESSED] = "_pressed",
-  [HUD_DISABLED] = "_disabled"
-};
-
-/*
 ** Fills levels 1+ of a mip chain from level 0 by averaging 2x2 blocks.
 ** w and h are the level 0 dimensions in memory order (w is the contiguous one).
 ** Each channel sum of 4 pixels fits in 10 bits, so red and blue are summed
@@ -371,49 +349,6 @@ int           load_minimap_icons(t_sdl *sdl)
 }
 
 /*
-** Loads every state of every HUD button, pics/hud/<button><state>.png, into
-** one allocation: icon (button, state) starts at
-** (button * NB_HUD_STATES + state) * HUD_ICON * HUD_ICON.
-*/
-int           load_hud_icons(t_sdl *sdl)
-{
-  const char  *base_path;
-  char        *file;
-  int         ret;
-  size_t      index;
-
-  base_path = get_base_path();
-  sdl->hud_icons = SDL_malloc((size_t)NB_ACTIONS * NB_HUD_STATES
-                              * HUD_ICON * HUD_ICON * sizeof(Uint32));
-  if (!sdl->hud_icons)
-  {
-    fprintf(stderr, "HUD icons allocation failed\n");
-    return (-1);
-  }
-  for (int b = 0; b < NB_ACTIONS; b++)
-    for (int st = 0; st < NB_HUD_STATES; st++)
-    {
-      if (!g_hud_buttons[b] || !g_hud_states[st])
-      {
-        fprintf(stderr, "HUD icon %d/%d has no file\n", b, st);
-        return (-1);
-      }
-      if (SDL_asprintf(&file, "pics/hud/%s%s.png", g_hud_buttons[b],
-                       g_hud_states[st]) < 0)
-      {
-        fprintf(stderr, "HUD icon path allocation failed\n");
-        return (-1);
-      }
-      index = (size_t)(b * NB_HUD_STATES + st) * HUD_ICON * HUD_ICON;
-      ret = load_icon(base_path, file, HUD_ICON, sdl->hud_icons + index);
-      SDL_free(file);
-      if (ret != 0)
-        return (-1);
-    }
-  return (0);
-}
-
-/*
 ** Frees the images of the level (textures and sprites), which change with
 ** it.
 */
@@ -438,13 +373,11 @@ void          free_level_textures(t_sdl *sdl)
 }
 
 /*
-** Frees every image: the level's and the icons of the maps and the HUD.
+** Frees every image: the level's and the icons of the maps.
 */
 void          free_textures(t_sdl *sdl)
 {
   SDL_free(sdl->minimap_frame);
   sdl->minimap_frame = NULL;
-  SDL_free(sdl->hud_icons);
-  sdl->hud_icons = NULL;
   free_level_textures(sdl);
 }

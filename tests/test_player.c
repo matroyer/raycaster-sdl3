@@ -14,124 +14,150 @@
 #define ROOM  "start 4 3 n\nmap\n1111111\n1..P..1\n1.....1\n1..p..1\n" \
               "1.....1\n1111111\n"
 
-/*
-** Ends the current animation as if its duration had passed: anim_start is
-** moved back by the duration, then update_player runs (and starts the
-** queued action, if any, at the time the animation ended).
-*/
-static void   finish_animation(t_player *player, t_level *level)
-{
-  player->anim_start -= player->bumping ? BUMP_ANIM_NS : MOVE_ANIM_NS;
-  update_player(player, level);
-}
+// A frame time short enough not to be clamped, and the distance walked in it
+#define FRAME_NS      40000000
+#define FRAME_DIST    (MOVE_SPEED * FRAME_NS / 1e9)
+
+_Static_assert(FRAME_NS <= MAX_FRAME_NS, "FRAME_NS must not be clamped");
 
 /*
-** Checks that the player stands still at the center of (x, y), with the
-** view of that facing.
+** Checks that the view looks along angle.
 */
-static void   check_at(const t_player *player, int x, int y, int facing)
+static void   check_view(const t_player *player, double angle)
 {
-  double      angle;
-
-  angle = facing * SDL_PI_D / 2;
-  CHECK(!player->moving);
-  CHECK_INT(player->cell_x, x);
-  CHECK_INT(player->cell_y, y);
-  CHECK_INT(player->facing, facing);
-  CHECK_NEAR(player->pos_x, x + 0.5, 1e-9);
-  CHECK_NEAR(player->pos_y, y + 0.5, 1e-9);
+  CHECK_NEAR(player->angle, angle, 1e-9);
   CHECK_NEAR(player->dir_x, cos(angle), 1e-9);
   CHECK_NEAR(player->dir_y, sin(angle), 1e-9);
   CHECK_NEAR(player->plane_x, PLANE_LEN * sin(angle), 1e-9);
   CHECK_NEAR(player->plane_y, -PLANE_LEN * cos(angle), 1e-9);
 }
 
+/*
+** Checks that the player stands at (x, y), in its cell.
+*/
+static void   check_pos(const t_player *player, double x, double y)
+{
+  CHECK_NEAR(player->pos_x, x, 1e-9);
+  CHECK_NEAR(player->pos_y, y, 1e-9);
+  CHECK_INT(player->cell_x, (int)floor(x));
+  CHECK_INT(player->cell_y, (int)floor(y));
+}
+
+/*
+** The start, then walking north to the plant's cell, which reveals the
+** row MINIMAP_REVEAL further.
+*/
 static void   test_init(t_level *level, t_player *player)
 {
   init_player(player, level);
-  check_at(player, 4, 3, FACING_N);
-  CHECK_INT(player->queued, -1);
+  check_pos(player, 4.5, 3.5);
+  check_view(player, SDL_PI_D);
   // The square within MINIMAP_REVEAL (3) of (4, 3), clipped to the level
   CHECK(level_cell(level, 1, 0)->explored);
   CHECK(level_cell(level, 5, 6)->explored);
   CHECK(!level_cell(level, 0, 0)->explored);
+  // Through the plant, which is not solid
+  for (int i = 0; i < 5; i++)
+    move_player(player, level, -0.2, 0, 0);
+  check_pos(player, 3.5, 3.5);
+  CHECK(level_cell(level, 0, 0)->explored);
 }
 
-static void   test_can(t_level *level, t_player *player)
+/*
+** Walls, solid sprites and the edge of a level without a border stop the
+** player PLAYER_RADIUS away; a move into a wall slides along it.
+*/
+static void   test_collide(t_level *level, t_player *player)
 {
   t_level     open;
 
-  init_player(player, level);
-  CHECK(player_can(player, level, ACT_TURN_LEFT));
-  CHECK(player_can(player, level, ACT_TURN_RIGHT));
-  CHECK(player_can(player, level, ACT_FORWARD));        // through the plant
-  CHECK(!player_can(player, level, ACT_BACK));          // wall
-  CHECK(player_can(player, level, ACT_STRAFE_LEFT));
-  CHECK(player_can(player, level, ACT_STRAFE_RIGHT));
-  player->cell_x = 2;
-  CHECK(!player_can(player, level, ACT_FORWARD));       // solid pillar
-  // A level without a border: steps stop at its edge
+  // The wall south of row 4
+  place_player(player, level, 4, 3, FACING_S);
+  move_player(player, level, 0.2, 0, 0);
+  move_player(player, level, 0.2, 0, 0);
+  check_pos(player, 4.7, 3.5);
+  CHECK(!can_occupy(level, 5 - PLAYER_RADIUS + 0.01, 3.5));
+  CHECK(can_occupy(level, 5 - PLAYER_RADIUS - 0.01, 3.5));
+  // Sliding along it
+  move_player(player, level, 0.2, 0.2, 0);
+  check_pos(player, 4.7, 3.7);
+  // The pillar in (1, 3)
+  place_player(player, level, 2, 3, FACING_N);
+  move_player(player, level, -0.2, 0, 0);
+  move_player(player, level, -0.2, 0, 0);
+  check_pos(player, 2.3, 3.5);
+  CHECK(!cell_walkable(level, 1, 3));
+  CHECK(cell_walkable(level, 3, 3));
+  // A level without a border: moves stop at its edge
   if (parse_text(&open, "start 0 0 n\nmap\n..\n") == 0)
   {
     init_player(player, &open);
-    CHECK(!player_can(player, &open, ACT_FORWARD));
-    CHECK(!player_can(player, &open, ACT_BACK));
-    CHECK(!player_can(player, &open, ACT_STRAFE_LEFT));
-    CHECK(player_can(player, &open, ACT_STRAFE_RIGHT));
+    move_player(player, &open, -0.2, 0, 0);
+    move_player(player, &open, -0.2, 0, 0);
+    move_player(player, &open, 0, 0.2, 0);
+    check_pos(player, 0.3, 0.7);
+    CHECK(!cell_walkable(&open, -1, 0));
   }
   else
     check_failed(__FILE__, __LINE__, "the open level does not parse");
   free_level(&open);
 }
 
-static void   test_moves(t_level *level, t_player *player)
+/*
+** Turning wraps the angle into [0, 2 pi), left adding to it.
+*/
+static void   test_turn(t_level *level, t_player *player)
 {
-  init_player(player, level);
-  // A step sets the target cell at once, reveals around it right away
-  // (row 0 is within MINIMAP_REVEAL of row 3) and animates towards it
-  CHECK(!level_cell(level, 0, 0)->explored);
-  player_action(player, level, ACT_FORWARD);
-  CHECK(player->moving);
-  CHECK_INT(player->cell_x, 3);
-  CHECK(level_cell(level, 0, 0)->explored);
-  finish_animation(player, level);
-  check_at(player, 3, 3, FACING_N);
-  // Turns
-  player_action(player, level, ACT_TURN_LEFT);
-  finish_animation(player, level);
-  check_at(player, 3, 3, FACING_W);
-  player_action(player, level, ACT_TURN_RIGHT);
-  finish_animation(player, level);
-  check_at(player, 3, 3, FACING_N);
-  player_action(player, level, ACT_FORWARD);
-  finish_animation(player, level);
-  check_at(player, 2, 3, FACING_N);
-  // Into the pillar: a bump, and the player stays
-  player_action(player, level, ACT_FORWARD);
-  CHECK(player->moving && player->bumping);
-  CHECK_INT(player->cell_x, 2);
-  finish_animation(player, level);
-  check_at(player, 2, 3, FACING_N);
-  CHECK(!player->bumping);
+  t_move      move;
+
+  place_player(player, level, 4, 3, FACING_N);
+  turn_player(player, SDL_PI_D / 2);
+  check_view(player, 3 * SDL_PI_D / 2);         // west, -y
+  turn_player(player, SDL_PI_D);
+  check_view(player, SDL_PI_D / 2);              // east, +y
+  turn_player(player, -SDL_PI_D);
+  check_view(player, 3 * SDL_PI_D / 2);
+  move = (t_move){0, 0, 1};
+  place_player(player, level, 4, 3, FACING_N);
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_view(player, SDL_PI_D + TURN_SPEED * FRAME_NS / 1e9);
+  check_pos(player, 4.5, 3.5);
 }
 
-static void   test_queue(t_level *level, t_player *player)
+/*
+** Walking: forward, back, strafing to the right of the view, diagonals at
+** the same speed, and long frames clamped to MAX_FRAME_NS.
+*/
+static void   test_walk(t_level *level, t_player *player)
 {
-  init_player(player, level);
-  player_action(player, level, ACT_FORWARD);
-  // During the animation, actions are queued and the last one wins
-  player_action(player, level, ACT_TURN_LEFT);
-  player_action(player, level, ACT_STRAFE_LEFT);
-  CHECK_INT(player->queued, ACT_STRAFE_LEFT);
-  CHECK_INT(player->cell_y, 3);
-  // The queued action starts right when the first one ends
-  finish_animation(player, level);
-  CHECK(player->moving);
-  CHECK_INT(player->queued, -1);
-  CHECK_INT(player->cell_x, 3);
-  CHECK_INT(player->cell_y, 2);
-  finish_animation(player, level);
-  check_at(player, 3, 2, FACING_N);
+  t_move      move;
+
+  place_player(player, level, 4, 3, FACING_N);
+  move = (t_move){1, 0, 0};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5 - FRAME_DIST, 3.5);
+  move = (t_move){-1, 0, 0};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5, 3.5);
+  // Facing north, the right is east, +y
+  move = (t_move){0, 1, 0};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5, 3.5 + FRAME_DIST);
+  move = (t_move){0, -1, 0};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5, 3.5);
+  move = (t_move){1, 1, 0};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5 - FRAME_DIST / sqrt(2), 3.5 + FRAME_DIST / sqrt(2));
+  // A stall of a second walks no further than MAX_FRAME_NS
+  place_player(player, level, 4, 3, FACING_N);
+  move = (t_move){1, 0, 0};
+  update_player(player, level, &move, 1000000000, 0);
+  check_pos(player, 4.5 - MOVE_SPEED * MAX_FRAME_NS / 1e9, 3.5);
+  // Nothing held, nothing moves
+  move = (t_move){0, 0, 0};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5 - MOVE_SPEED * MAX_FRAME_NS / 1e9, 3.5);
 }
 
 void          test_player(void)
@@ -144,9 +170,9 @@ void          test_player(void)
   else
   {
     test_init(&level, &player);
-    test_can(&level, &player);
-    test_moves(&level, &player);
-    test_queue(&level, &player);
+    test_collide(&level, &player);
+    test_turn(&level, &player);
+    test_walk(&level, &player);
   }
   free_level(&level);
 }

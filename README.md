@@ -14,20 +14,20 @@ Quick implementation of [Lode's Raycaster Tutorial](https://lodev.org/cgtutor/ra
 
 ## How to use
 
-The player moves on the grid, one cell or one quarter turn at a time. This Raycaster uses the following inputs:
+The player moves freely, first person shooter style, and turns with the mouse, which the game captures. This Raycaster uses the following inputs:
 
 - `W` / `Up` Move forward
 - `S` / `Down` Move backward
 - `A` / `D` Strafe left / right
-- `Q` / `Left` Turn left
-- `E` / `Right` Turn right
-- `Space` Use what is in front: open or close a door, pull a lever
-- `M` / `Tab` Open or close the map
+- `Left` / `Right` Turn left / right
+- Mouse Turn
+- `Space` / `E` Use what the player looks at: open or close a door, pull a lever
+- `M` / `Tab` Open or close the map (which releases the mouse)
 - `Escape` Close the map, or the game
 
-The letter keys are read by position: on AZERTY they are `Z` / `S`, `Q` / `D` and `A` / `E`. A key pressed during a step is played right after it, so holding a key keeps walking. Walking into a wall bumps against it.
+The letter keys are read by position: on AZERTY they are `Z` / `S`, `Q` / `D` and `E`. The player slides along the walls.
 
-The six buttons at the bottom of the screen move, strafe and turn with a left click. A click on the door or the lever in front of the player uses it, like `Space`. Doors slide aside, and can only be walked through once fully open; some only move through a lever or a pressure plate. Plates also open secret walls, teleporters send the player elsewhere in the level, and stairs lead to another level.
+Doors slide aside, and can only be walked through once fully open; some only move through a lever or a pressure plate. Plates also open secret walls, teleporters send the player elsewhere in the level, and stairs lead to another level.
 
 The player carries the light, so nearby cells are bright and distant ones fade into the dark. The minimap in the top right corner starts hidden and is revealed three cells around the player as they explore.
 

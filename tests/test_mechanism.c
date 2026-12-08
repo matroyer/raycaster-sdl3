@@ -12,26 +12,17 @@
 //   row 4  11111
 #define ROOMS  "start 3 2 n\nmap\n11111\n1...1\n11D11\n1...1\n11111\n"
 
-/*
-** Ends the player's current animation, as in test_player.c.
-*/
-static void   finish_animation(t_player *player, t_level *level)
-{
-  player->anim_start -= player->bumping ? BUMP_ANIM_NS : MOVE_ANIM_NS;
-  update_player(player, level);
-}
+// When the tests use things, a time far from 0
+#define T0     ((Uint64)1000000000)
 
 /*
-** Checks that the player stands still on cell (x, y), facing facing.
+** Moves the player n times by (dx, dy).
 */
-static void   check_still(const t_player *player, int x, int y, int facing)
+static void   walk(t_player *player, t_level *level, int n, double dx,
+                   double dy)
 {
-  CHECK(!player->moving);
-  CHECK_INT(player->cell_x, x);
-  CHECK_INT(player->cell_y, y);
-  CHECK_INT(player->facing, facing);
-  CHECK_NEAR(player->pos_x, x + 0.5, 1e-9);
-  CHECK_NEAR(player->pos_y, y + 0.5, 1e-9);
+  for (int i = 0; i < n; i++)
+    move_player(player, level, dx, dy, T0);
 }
 
 /*
@@ -45,19 +36,22 @@ static void   test_open(t_level *level, t_player *player)
 
   init_player(player, level);
   door = &level->doors[0];
+  CHECK(aimed_cell(player, level) == level_cell(level, 2, 2));
   CHECK(front_door(player, level) == door);
-  CHECK(player_can(player, level, ACT_USE));
-  CHECK(!player_can(player, level, ACT_FORWARD));
-  player_action(player, level, ACT_USE);
-  CHECK(!player->moving);
+  CHECK(can_use(player, level));
+  CHECK(!cell_walkable(level, 2, 2));
+  walk(player, level, 3, -0.2, 0);
+  CHECK_NEAR(player->pos_x, 3 + PLAYER_RADIUS + 0.05, 1e-9);
+  player_use(player, level, T0);
   CHECK(door->target);
   t0 = door->anim_start;
+  CHECK_INT(t0, T0);
   update_doors(level, t0 + DOOR_ANIM_NS / 2);
   CHECK_NEAR(door->open, 0.5, 1e-9);
-  CHECK(!player_can(player, level, ACT_FORWARD));
+  CHECK(!cell_walkable(level, 2, 2));
   update_doors(level, t0 + DOOR_ANIM_NS);
   CHECK_NEAR(door->open, 1, 0);
-  CHECK(player_can(player, level, ACT_FORWARD));
+  CHECK(cell_walkable(level, 2, 2));
   update_doors(level, t0 + 3 * DOOR_ANIM_NS);
   CHECK_NEAR(door->open, 1, 0);
   // Toggled halfway back, it slides back from where it is
@@ -69,14 +63,14 @@ static void   test_open(t_level *level, t_player *player)
   update_doors(level, t0 + 2 * DOOR_ANIM_NS + DOOR_ANIM_NS / 2);
   CHECK_NEAR(door->open, 1, 0);
   // Closed again with the use action
-  player_action(player, level, ACT_USE);
+  player_use(player, level, t0 + 3 * DOOR_ANIM_NS);
   CHECK(!door->target);
   update_doors(level, door->anim_start + DOOR_ANIM_NS);
   CHECK_NEAR(door->open, 0, 0);
 }
 
 /*
-** A door does not close on the player, standing in it or stepping out.
+** A door does not close on the player, while any part of them is in it.
 */
 static void   test_no_crush(t_level *level, t_player *player)
 {
@@ -86,41 +80,50 @@ static void   test_no_crush(t_level *level, t_player *player)
   door = &level->doors[0];
   door->target = true;
   door->open = 1;
-  player_action(player, level, ACT_FORWARD);
-  finish_animation(player, level);
+  walk(player, level, 5, -0.2, 0);
   CHECK_INT(player->cell_x, 2);
   CHECK(!front_door(player, level));
-  CHECK(!player_can(player, level, ACT_USE));
-  CHECK(!toggle_door(level, door, player, SDL_GetTicksNS()));
-  player_action(player, level, ACT_FORWARD);
-  CHECK(player->moving && player->cell_x == 1);
-  CHECK(!toggle_door(level, door, player, SDL_GetTicksNS()));
-  finish_animation(player, level);
-  CHECK(toggle_door(level, door, player, SDL_GetTicksNS()));
+  CHECK(!can_use(player, level));
+  CHECK(!toggle_door(level, door, player, T0));
+  walk(player, level, 3, -0.2, 0);
+  CHECK_NEAR(player->pos_x, 1.9, 1e-9);
+  CHECK(!toggle_door(level, door, player, T0));
+  walk(player, level, 1, -0.2, 0);
+  CHECK(toggle_door(level, door, player, T0));
   CHECK(!door->target);
   door->open = 0;
 }
 
 /*
-** Clicks in the 3D view: on the door in front (a cell away, it spans the
-** whole height of the view and the middle of its width), not beside it,
-** and not when facing a wall.
+** Only what the player looks at within USE_REACH can be used: a door
+** turned away from, or too far, cannot.
 */
-static void   test_click(t_level *level, t_player *player)
+static void   test_aim(t_level *level, t_player *player)
 {
+  t_level     hall;
+
   init_player(player, level);
-  CHECK(view_use_at(level, player, WIN_X / 2, WIN_Y / 2));
-  CHECK(view_use_at(level, player, WIN_X / 2 - 300, 10));
-  CHECK(view_use_at(level, player, WIN_X / 2 + 300, WIN_Y - 10));
-  CHECK(!view_use_at(level, player, 10, WIN_Y / 2));
-  CHECK(!view_use_at(level, player, WIN_X - 10, WIN_Y / 2));
-  player_action(player, level, ACT_TURN_LEFT);
-  finish_animation(player, level);
-  CHECK(!view_use_at(level, player, WIN_X / 2, WIN_Y / 2));
-  CHECK(!player_can(player, level, ACT_USE));
-  // Using with nothing in front does nothing
-  player_action(player, level, ACT_USE);
-  CHECK(!player->moving && !level->doors[0].target);
+  turn_player(player, SDL_PI_D / 2);
+  CHECK(!aimed_cell(player, level));
+  CHECK(!can_use(player, level));
+  // Using with nothing to use does nothing
+  player_use(player, level, T0);
+  CHECK(!level->doors[0].target);
+  // A door 1.5 cells away, then 0.9
+  if (parse_text(&hall, "start 3 1 n\nmap\n1.1\n1D1\n1.1\n1.1\n") == 0)
+  {
+    init_player(player, &hall);
+    CHECK(!aimed_cell(player, &hall));
+    CHECK(!front_door(player, &hall));
+    walk(player, &hall, 3, -0.2, 0);
+    CHECK(front_door(player, &hall) == &hall.doors[0]);
+    // Looking at it askew
+    turn_player(player, 0.3);
+    CHECK(front_door(player, &hall) == &hall.doors[0]);
+  }
+  else
+    check_failed(__FILE__, __LINE__, "the hall does not parse");
+  free_level(&hall);
 }
 
 // The mechanisms:
@@ -135,19 +138,7 @@ static void   test_click(t_level *level, t_player *player)
                "1LD1S11\n1.....1\n1111111\n"
 
 /*
-** Puts the player on cell (x, y), standing still and facing facing.
-*/
-static void   place(t_player *player, t_level *level, int x, int y,
-                    int facing)
-{
-  level->start_x = x;
-  level->start_y = y;
-  level->start_facing = facing;
-  init_player(player, level);
-}
-
-/*
-** A lever, used from the front, flips its texture and toggles its door,
+** A lever, used when looked at, flips its texture and toggles its door,
 ** which cannot be used itself.
 */
 static void   test_lever(t_level *level, t_player *player)
@@ -155,85 +146,79 @@ static void   test_lever(t_level *level, t_player *player)
   t_door      *door;
   t_mech      *lever;
 
-  place(player, level, 3, 2, FACING_N);
+  place_player(player, level, 3, 2, FACING_N);
   door = &level->doors[0];
   lever = &level->mechs[level_cell(level, 2, 1)->mech];
   CHECK(door->linked);
   CHECK(front_door(player, level) == door);
   CHECK(!can_use(player, level));
-  CHECK(!view_use_at(level, player, WIN_X / 2, WIN_Y / 2));
-  player_action(player, level, ACT_USE);
+  player_use(player, level, T0);
   CHECK(!door->target);
-  place(player, level, 3, 1, FACING_N);
+  place_player(player, level, 3, 1, FACING_N);
   CHECK(front_lever(player, level) == lever);
-  CHECK(player_can(player, level, ACT_USE));
-  CHECK(view_use_at(level, player, WIN_X / 2, WIN_Y / 2));
-  CHECK(!view_use_at(level, player, WIN_X / 2, 20));
-  CHECK(!view_use_at(level, player, 20, WIN_Y / 2));
-  player_action(player, level, ACT_USE);
+  CHECK(can_use(player, level));
+  player_use(player, level, T0);
   CHECK(lever->on);
   CHECK_INT(level_cell(level, 2, 1)->wall_tex[FACE_S], lever->tex_on);
   CHECK(door->target);
   update_doors(level, door->anim_start + DOOR_ANIM_NS);
-  place(player, level, 3, 2, FACING_N);
-  CHECK(player_can(player, level, ACT_FORWARD));
+  CHECK(cell_walkable(level, 2, 2));
   // Used again, it closes the door
-  place(player, level, 3, 1, FACING_N);
-  player_action(player, level, ACT_USE);
+  player_use(player, level, T0 + DOOR_ANIM_NS);
   CHECK(!lever->on && !door->target);
   CHECK_INT(level_cell(level, 2, 1)->wall_tex[FACE_N], lever->tex_off);
+  update_doors(level, T0 + 2 * DOOR_ANIM_NS);
 }
 
 /*
-** A plate triggers when a step ends on it, not when turning on it; the
-** secret wall it targets opens for good.
+** A plate triggers when the player enters it; the secret wall it targets
+** opens for good.
 */
 static void   test_plate(t_level *level, t_player *player)
 {
   t_cell      *secret;
 
-  place(player, level, 1, 3, FACING_E);
+  place_player(player, level, 1, 3, FACING_E);
   secret = level_cell(level, 2, 4);
   CHECK_INT(secret->type, CELL_WALL);
-  player_action(player, level, ACT_FORWARD);
+  walk(player, level, 2, 0, 0.2);
+  CHECK_INT(player->cell_y, 3);
   CHECK_INT(secret->type, CELL_WALL);
-  finish_animation(player, level);
+  walk(player, level, 1, 0, 0.2);
+  CHECK_INT(player->cell_y, 4);
   CHECK_INT(secret->type, CELL_FLOOR);
   CHECK_INT(level->mechs[secret->mech].type, MECH_SECRET);
   CHECK(level->mechs[secret->mech].on);
-  CHECK(player_can(player, level, ACT_STRAFE_RIGHT));
-  player_action(player, level, ACT_TURN_LEFT);
-  finish_animation(player, level);
-  player_action(player, level, ACT_BACK);
-  finish_animation(player, level);
-  player_action(player, level, ACT_FORWARD);
-  finish_animation(player, level);
-  CHECK_INT(player->cell_x, 1);
+  CHECK(cell_walkable(level, 2, 4));
+  // Off the plate and back on: the wall stays open
+  walk(player, level, 1, 0, -0.2);
+  CHECK_INT(player->cell_y, 3);
+  walk(player, level, 1, 0, 0.2);
   CHECK_INT(player->cell_y, 4);
   CHECK_INT(secret->type, CELL_FLOOR);
 }
 
 /*
-** A teleporter moves the player to its destination when a step ends on
-** it, keeping the facing, and reveals around the destination.
+** A teleporter moves the player to the center of its destination when
+** they enter it, keeping the angle, and reveals around the destination.
 */
 static void   test_teleport(t_level *level, t_player *player)
 {
-  place(player, level, 1, 2, FACING_W);
+  place_player(player, level, 1, 2, FACING_W);
+  turn_player(player, 0.1);
   level_cell(level, 4, 6)->explored = false;
-  player_action(player, level, ACT_FORWARD);
-  CHECK_INT(player->cell_y, 1);
-  finish_animation(player, level);
-  check_still(player, 3, 5, FACING_W);
+  walk(player, level, 2, 0, -0.2);
+  CHECK_INT(player->cell_y, 2);
+  walk(player, level, 1, 0, -0.2);
+  CHECK_INT(player->cell_x, 3);
+  CHECK_INT(player->cell_y, 5);
+  CHECK_NEAR(player->pos_x, 3.5, 1e-9);
+  CHECK_NEAR(player->pos_y, 5.5, 1e-9);
+  CHECK_NEAR(player->angle, FACING_W * SDL_PI_D / 2 + 0.1, 1e-9);
   CHECK(level_cell(level, 4, 6)->explored);
-  // A queued step goes on from the destination
-  place(player, level, 1, 2, FACING_W);
-  player_action(player, level, ACT_FORWARD);
-  player_action(player, level, ACT_FORWARD);
-  finish_animation(player, level);
-  CHECK(player->moving && !player->bumping);
-  finish_animation(player, level);
-  check_still(player, 3, 4, FACING_W);
+  // Moving on from the destination
+  walk(player, level, 1, 0, -0.2);
+  CHECK_NEAR(player->pos_y, 5.3, 1e-9);
 }
 
 void          test_mechanism(void)
@@ -247,7 +232,7 @@ void          test_mechanism(void)
   {
     test_open(&level, &player);
     test_no_crush(&level, &player);
-    test_click(&level, &player);
+    test_aim(&level, &player);
   }
   free_level(&level);
   if (parse_text(&level, MECHS) != 0)

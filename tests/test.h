@@ -63,7 +63,6 @@ int       parse_text(t_level *level, const char *body);
 void      test_level(void);
 void      test_player(void);
 void      test_color(void);
-void      test_hud(void);
 void      test_render(void);
 void      test_mechanism(void);
 

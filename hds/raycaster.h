@@ -33,7 +33,7 @@
 // Time a door takes to slide fully open or closed
 #define DOOR_ANIM_NS    600000000
 // Mechanisms (see mechanism.c): a lever is a wall used from the front, a
-// plate a floor that triggers when stepped on, both toggling their targets
+// plate a floor that triggers when walked on, both toggling their targets
 // (doors, secret walls); a secret wall opens for good into a floor; a
 // teleporter is a floor that sends the player to its destination; stairs
 // are a floor that leads to a cell of another level file.
@@ -53,21 +53,33 @@
 #define FACE_W          3
 #define NB_FACES        4
 
-// The player moves on the grid: it stands at the center of a cell and faces
-// one of the 4 directions, facing f looking along angle f * pi / 2 (see
-// player.c): 0 is south (+x), 1 east (+y), 2 north (-x), 3 west (-y).
-// PLANE_LEN sets the field of view.
+// The player moves freely, Wolfenstein 3D style (see player.c). Facings
+// are only used for the start of a level and the stairs' destinations:
+// facing f looks along angle f * pi / 2, 0 is south (+x), 1 east (+y),
+// 2 north (-x), 3 west (-y). PLANE_LEN sets the field of view.
 #define FACING_S        0
 #define FACING_E        1
 #define FACING_N        2
 #define FACING_W        3
 #define PLANE_LEN       0.66
-// Duration of the animation of one step or one quarter turn
-#define MOVE_ANIM_NS    200000000
-// A step into a wall bumps: the view moves BUMP_DIST cells towards it and
-// back over BUMP_ANIM_NS
-#define BUMP_ANIM_NS    150000000
-#define BUMP_DIST       0.12
+// Walking speed (cells per second) and turning speed with the arrow keys
+// (radians per second); the mouse turns MOUSE_SENS radians per pixel
+#define MOVE_SPEED      3.0
+#define TURN_SPEED      2.5
+#define MOUSE_SENS      0.0025
+// The player is a square of half side PLAYER_RADIUS for the collisions:
+// it fits in a corridor one cell wide, such as a door's
+#define PLAYER_RADIUS   0.25
+// Longest frame time a move uses, so that a step stays shorter than
+// PLAYER_RADIUS after a stall and cannot go through a wall
+#define MAX_FRAME_NS    50000000
+// The player uses (Space or E) the door or lever they look at, if it is
+// within USE_REACH cells
+#define USE_REACH       1.0
+
+_Static_assert(MOVE_SPEED * MAX_FRAME_NS / 1e9 < PLAYER_RADIUS,
+               "a step of MAX_FRAME_NS could go through a wall");
+
 // The player carries the light: light_factor (color.c) falls off as
 // 1 / (1 + (d / LIGHT_FALLOFF)^2) with the distance d in cells, down to
 // LIGHT_AMBIENT far away. Raise LIGHT_FALLOFF to light further.
@@ -129,40 +141,6 @@ _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
 _Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
                "the player icon does not fit in the minimap");
 
-// Player actions, in the order of the HUD buttons (2 rows of 3)
-#define ACT_TURN_LEFT     0
-#define ACT_FORWARD       1
-#define ACT_TURN_RIGHT    2
-#define ACT_STRAFE_LEFT   3
-#define ACT_BACK          4
-#define ACT_STRAFE_RIGHT  5
-#define NB_ACTIONS        6
-// Uses what is in front of the player (a door): Space or a click in the 3D
-// view, not a HUD button, so it comes after NB_ACTIONS
-#define ACT_USE           6
-
-// HUD: the action buttons, HUD_ICON pixels square with HUD_GAP pixels
-// between them, centered at the bottom of the screen, HUD_MARGIN pixels
-// from the bottom edge. Each button has an icon per state (see texture.c).
-#define HUD_ICON          64
-#define HUD_GAP           4
-#define HUD_MARGIN        8
-#define HUD_COLS          3
-#define HUD_ROWS          2
-#define HUD_W             (HUD_COLS * HUD_ICON + (HUD_COLS - 1) * HUD_GAP)
-#define HUD_H             (HUD_ROWS * HUD_ICON + (HUD_ROWS - 1) * HUD_GAP)
-#define HUD_LEFT          ((WIN_X - HUD_W) / 2)
-#define HUD_TOP           (WIN_Y - HUD_MARGIN - HUD_H)
-#define HUD_NORMAL        0
-#define HUD_HOVER         1
-#define HUD_PRESSED       2
-#define HUD_DISABLED      3
-#define NB_HUD_STATES     4
-
-_Static_assert(HUD_COLS * HUD_ROWS == NB_ACTIONS, "one HUD button per action");
-_Static_assert(HUD_W <= WIN_X && HUD_H + HUD_MARGIN <= WIN_Y,
-               "the HUD does not fit in the window");
-
 // Shade factors are fixed point: SHADE_ONE is full brightness
 #define SHADE_SHIFT     8
 #define SHADE_ONE       (1 << SHADE_SHIFT)
@@ -207,10 +185,6 @@ typedef struct      s_sdl
   double          fps;
   Uint32          minimap_icons[NB_MINIMAP_ICONS][MINIMAP_ICON * MINIMAP_ICON];
   Uint32          *minimap_frame;
-  Uint32          *hud_icons;
-  int             hud_hover;
-  int             hud_pressed;
-  bool            view_pressed;
   bool            map_open;
 } t_sdl;
 
@@ -316,31 +290,29 @@ typedef struct      s_level
   int             exit;
 } t_level;
 
-// The player: its grid state (cell and facing), the animation towards it
-// (or the bump against a wall, towards bump_facing), the action queued
-// during the animation (-1 if none), and the view drawn this frame
-// (position, direction, camera plane)
+// The player: the view drawn this frame (position, angle, direction,
+// camera plane) and the cell of the position
 typedef struct      s_player
 {
-  int             cell_x;
-  int             cell_y;
-  int             facing;
-  bool            moving;
-  Uint64          anim_start;
-  double          from_x;
-  double          from_y;
-  double          from_angle;
-  double          to_angle;
-  bool            bumping;
-  int             bump_facing;
-  int             queued;
   double          pos_x;
   double          pos_y;
+  double          angle;
   double          dir_x;
   double          dir_y;
   double          plane_x;
   double          plane_y;
+  int             cell_x;
+  int             cell_y;
 } t_player;
+
+// The movement asked this frame, each -1, 0 or 1: forward (or back),
+// strafe to the right (or left), turn to the left (or right)
+typedef struct      s_move
+{
+  int             forward;
+  int             strafe;
+  int             turn;
+} t_move;
 
 // One ray of the wall pass, cast for each screen column (see render.c).
 // hit is false when the ray left the level without meeting a wall or a
@@ -391,7 +363,6 @@ void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
-int       load_hud_icons(t_sdl *sdl);
 void      cast_column(const t_level *level, const t_player *player,
                       t_ray *ray, int x);
 void      render_scene(t_game *game);
@@ -401,13 +372,19 @@ void      draw_full_map(t_game *game);
 void      init_player(t_player *player, t_level *level);
 void      place_player(t_player *player, t_level *level, int x, int y,
                        int facing);
-void      update_player(t_player *player, t_level *level);
-int       player_can(const t_player *player, const t_level *level, int action);
-void      player_action(t_player *player, t_level *level, int action);
+void      turn_player(t_player *player, double delta);
+bool      cell_walkable(const t_level *level, int x, int y);
+bool      can_occupy(const t_level *level, double x, double y);
+void      move_player(t_player *player, t_level *level, double dx, double dy,
+                      Uint64 now);
+void      update_player(t_player *player, t_level *level, const t_move *move,
+                        Uint64 dt, Uint64 now);
+void      player_use(t_player *player, t_level *level, Uint64 now);
 bool      door_passable(const t_door *door);
 void      update_doors(t_level *level, Uint64 now);
 bool      toggle_door(t_level *level, t_door *door, const t_player *player,
                       Uint64 now);
+t_cell    *aimed_cell(const t_player *player, const t_level *level);
 t_door    *front_door(const t_player *player, const t_level *level);
 t_mech    *front_lever(const t_player *player, const t_level *level);
 bool      can_use(const t_player *player, const t_level *level);
@@ -415,10 +392,6 @@ void      use_front(t_player *player, t_level *level, Uint64 now);
 void      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
                        Uint64 now);
 int       take_stairs(t_game *game);
-bool      view_use_at(const t_level *level, const t_player *player,
-                      float x, float y);
-int       hud_button_at(float x, float y);
-void      draw_hud(t_game *game);
 
 /*
 ** Cell (x, y) of the level, or NULL outside it.

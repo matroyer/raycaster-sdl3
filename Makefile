@@ -8,7 +8,6 @@ SRC		=	./src/main.c	\
 			./src/fps.c		\
 			./src/minimap.c	\
 			./src/player.c	\
-			./src/hud.c		\
 			./src/level.c	\
 			./src/render.c	\
 			./src/sprite.c	\
@@ -18,7 +17,6 @@ TEST_SRC	=	./tests/main.c			\
 				./tests/test_level.c	\
 				./tests/test_player.c	\
 				./tests/test_color.c	\
-				./tests/test_hud.c		\
 				./tests/test_render.c	\
 				./tests/test_mechanism.c
 

@@ -32,7 +32,7 @@
 **                                   texture off, or on once used; using
 **                                   it toggles its targets
 **   plate <char> <tile>             a floor tile that toggles its targets
-**                                   each time the player steps on it
+**                                   each time the player enters it
 **   secret <char> <wall> <floor>    a wall tile that opens for good into
 **                                   the floor tile (without sprite) when
 **                                   a target
@@ -55,7 +55,8 @@
 ** Each grid line is a row of the map (map x, going south) and each
 ** character a cell (map y, going east), so the file reads like the minimap.
 ** Every row has the same length and every character must be a tile.
-** The grid does not need a solid border: rays and steps stop at its edge.
+** The grid does not need a solid border: rays and the player stop at its
+** edge.
 ** Tiles made from another tile (prop, door, plate, secret, teleport,
 ** stairs) take
 ** a copy of it, which cannot be a mechanism; a plate or a teleporter may
