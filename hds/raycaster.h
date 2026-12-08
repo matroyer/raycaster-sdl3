@@ -112,8 +112,8 @@ _Static_assert(VIEW_H % 2 == 0, "VIEW_H must be even");
 #define FIRE_NS         320000000
 #define WEAPON_W        256
 #define WEAPON_H        256
-#define WEAPON_FRAMES   4
-#define WEAPON_FRAME_NS 80000000
+#define WEAPON_FRAMES   6
+#define WEAPON_FRAME_NS 60000000
 
 _Static_assert((WEAPON_FRAMES - 1) * WEAPON_FRAME_NS <= FIRE_NS, "a shot's animation must end before the next shot");
 _Static_assert(WEAPON_W <= WIN_X && WEAPON_H <= VIEW_H, "the weapon does not fit in the view");

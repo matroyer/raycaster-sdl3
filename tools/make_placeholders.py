@@ -16,8 +16,6 @@ WIN_X = 1280
 HUD_H = 100
 DIGIT_W, DIGIT_H = 24, 32
 KEY_SIZE = 32
-WEAPON_SIZE = 256
-WEAPON_FRAMES = 4
 
 GOLD = (236, 190, 52)
 SILVER = (196, 204, 214)
@@ -202,43 +200,6 @@ def keys():
     return shrink(img, 2 * KEY_SIZE, KEY_SIZE)
 
 
-# The weapon in hand: WEAPON_FRAMES frames side by side, bottom center of the
-# view. Frame 0 rests, 1 fires (muzzle flash), 2 kicks back, 3 settles.
-
-def pistol_frame(dy, flash):
-    img = canvas(WEAPON_SIZE, WEAPON_SIZE)
-    d = ImageDraw.Draw(img)
-    skin = (222, 170, 130, 255)
-    steel = (88, 92, 100, 255)
-    dark = (38, 40, 46, 255)
-    if flash:
-        pts = []
-        for i in range(16):  # a star of 8 points
-            r = flash if i % 2 == 0 else flash * 0.45
-            a = i * math.pi / 8
-            pts.append(((128 + r * math.sin(a)) * SS,
-                        (62 + dy - r * math.cos(a)) * SS))
-        d.polygon(pts, fill=(255, 214, 80, 235))
-        ellipse(d, 112, 46 + dy, 144, 78 + dy, (255, 250, 220, 255))
-    box(d, 90, 222 + dy, 166, 300 + dy, skin, shade(skin, 0.6), 3, 20)  # hand
-    d.polygon([(x * SS, (y + dy) * SS) for x, y in
-               ((104, 170), (152, 170), (158, 236), (110, 236))],
-              fill=dark, outline=(10, 10, 12, 255), width=3 * SS)  # grip
-    box(d, 106, 84 + dy, 150, 186 + dy, steel, dark, 3, 5)  # slide
-    box(d, 112, 84 + dy, 144, 96 + dy, (150, 156, 166, 255), None, 1, 4)
-    box(d, 118, 70 + dy, 138, 90 + dy, dark, None, 1, 3)  # barrel tip, sight
-    box(d, 124, 98 + dy, 132, 176 + dy, (60, 64, 72, 255))  # groove
-    box(d, 100, 196 + dy, 112, 236 + dy, skin, shade(skin, 0.6), 2, 5)  # thumb
-    return shrink(img, WEAPON_SIZE, WEAPON_SIZE)
-
-
-def pistol():
-    strip = Image.new("RGBA", (WEAPON_FRAMES * WEAPON_SIZE, WEAPON_SIZE))
-    for i, (dy, flash) in enumerate(((30, 0), (30, 44), (10, 24), (22, 0))):
-        strip.alpha_composite(pistol_frame(dy, flash), (i * WEAPON_SIZE, 0))
-    return strip
-
-
 def main():
     for name, img in (
         ("assets/sprites/medkit.png", medkit()),
@@ -251,7 +212,6 @@ def main():
         ("assets/hud/status_bar.png", status_bar()),
         ("assets/hud/digits.png", digits()),
         ("assets/hud/keys.png", keys()),
-        ("assets/hud/pistol.png", pistol()),
     ):
         img.save(name)
         print(name, img.size)

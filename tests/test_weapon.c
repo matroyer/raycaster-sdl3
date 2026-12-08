@@ -60,8 +60,8 @@ static void   test_frames(void)
   CHECK_INT(weapon_frame(&player, T0), 1);
   CHECK_INT(weapon_frame(&player, T0 + FRAME - 1), 1);
   CHECK_INT(weapon_frame(&player, T0 + FRAME), 2);
-  CHECK_INT(weapon_frame(&player, T0 + 2 * FRAME), 3);
-  CHECK_INT(weapon_frame(&player, T0 + 3 * FRAME), 0);
+  CHECK_INT(weapon_frame(&player, T0 + (WEAPON_FRAMES - 2) * FRAME), WEAPON_FRAMES - 1);
+  CHECK_INT(weapon_frame(&player, T0 + (WEAPON_FRAMES - 1) * FRAME), 0);
   CHECK_INT(weapon_frame(&player, T0 + FIRE_NS), 0);
   CHECK_INT(weapon_frame(&player, T0 - 1), 0);
 }
