@@ -49,4 +49,4 @@ The level and textures are loaded from `levels/` and `pics/` relative to the exe
 
 ## Code style
 
-The code uses Epitech-style C: `t_`-prefixed typedefs for `s_`-named structs, `return (value);` with parentheses, a `/* ** file */` header comment, and 2-space indentation with aligned declarations.
+The code uses Epitech-style C: `t_`-prefixed typedefs for `s_`-named structs, `return (value);` with parentheses, a `/* ** file */` header comment, and 2-space indentation with aligned declarations. There is no line length limit: the Epitech norm's 80 columns does not apply here, so do not wrap lines for it and do not report long lines in reviews.
