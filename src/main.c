@@ -20,6 +20,8 @@ int           init(t_game *game)
     fprintf(stderr,"Window creation failed (%s)\n",SDL_GetError());
     return (-1);
   }
+  if (!SDL_SetRenderLogicalPresentation(sdl->renderer, WIN_X, WIN_Y, SDL_LOGICAL_PRESENTATION_LETTERBOX))
+    fprintf(stderr,"Letterboxing unavailable (%s)\n",SDL_GetError());
   if (!SDL_SetRenderVSync(sdl->renderer, 1))
     fprintf(stderr,"VSync unavailable (%s)\n",SDL_GetError());
   sdl->screen = SDL_CreateTexture(sdl->renderer, PIXEL_FORMAT, SDL_TEXTUREACCESS_STREAMING, WIN_X, WIN_Y);
@@ -101,7 +103,8 @@ static void   set_map_open(t_sdl *sdl, bool open)
 ** Keys and mouse. Moving is read from the keys held each frame (see
 ** read_move); here, the mouse turns the view, Space or E uses what the
 ** player looks at, M or Tab opens and closes the full screen map, Escape
-** closes it, or quits when it is closed. The left click fires (and holding
+** closes it, or quits when it is closed, F toggles the full screen (the
+** image keeps its aspect ratio, with black bars). The left click fires (and holding
 ** it keeps firing, see raycaster).
 */
 int           handle_events(t_game *game)
@@ -118,6 +121,11 @@ int           handle_events(t_game *game)
       fire_weapon(&game->player, SDL_GetTicksNS());
     if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat)
       continue;
+    if (event.key.key == SDLK_F)
+    {
+      SDL_SetWindowFullscreen(game->sdl.window, !(SDL_GetWindowFlags(game->sdl.window) & SDL_WINDOW_FULLSCREEN));
+      continue;
+    }
     if (event.key.key == SDLK_ESCAPE && !game->sdl.map_open)
       return (-1);
     if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_M || event.key.key == SDLK_TAB)
