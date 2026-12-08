@@ -106,7 +106,7 @@ _Static_assert(VIEW_H % 2 == 0, "VIEW_H must be even");
 
 // Weapon (see weapon.c): the left click fires, if the player has
 // ammunition, at most once every FIRE_NS. The weapon in hand is drawn at the
-// bottom center of the view from pics/hud/pistol.png, WEAPON_FRAMES square
+// bottom center of the view from assets/hud/pistol.png, WEAPON_FRAMES square
 // frames of WEAPON_W x WEAPON_H side by side (rest, then the frames of the
 // shot, each lasting WEAPON_FRAME_NS)
 #define FIRE_NS         320000000
@@ -144,10 +144,10 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 #define FPS_MARGIN      8
 
 // Minimap: MINIMAP_SIZE pixels square, MINIMAP_MARGIN pixels from the top
-// right corner, centered on the player. pics/hud/automap_frame.png, of that
+// right corner, centered on the player. assets/hud/automap_frame.png, of that
 // size, is drawn over it; the map fills what is inside the MINIMAP_BORDER
 // outermost pixels, which the frame covers entirely. Each map cell is drawn with a
-// MINIMAP_ICON x MINIMAP_ICON icon from pics/minimap (see texture.c), at
+// MINIMAP_ICON x MINIMAP_ICON icon from assets/minimap (see texture.c), at
 // MINIMAP_CELL pixels per cell: equal sizes keep the icons crisp.
 // Empty cells show the scene darkened to MINIMAP_DIM / SHADE_ONE under them.
 #define MINIMAP_SIZE      256
@@ -176,7 +176,7 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y, "the minimap does not fit in the window");
 _Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER, "the player icon does not fit in the minimap");
 
-// Status bar: pics/hud/status_bar.png (WIN_X x HUD_H) is drawn at the
+// Status bar: assets/hud/status_bar.png (WIN_X x HUD_H) is drawn at the
 // bottom of the window, with the numbers over its boxes: digits.png holds
 // the digits 0 to 9, HUD_DIGIT_W x HUD_DIGIT_H each, side by side, and
 // keys.png a HUD_KEY_SIZE square icon per key (gold, then silver). The

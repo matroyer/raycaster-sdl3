@@ -9,15 +9,15 @@
 */
 static const char *g_minimap_files[NB_MINIMAP_ICONS] =
 {
-  [MINIMAP_WALL] = "pics/minimap/wall.png",
-  [MINIMAP_FLOOR] = "pics/minimap/floor.png",
-  [MINIMAP_PLAYER] = "pics/minimap/party_marker.png",
-  [MINIMAP_UNEXPLORED] = "pics/minimap/unexplored.png",
-  [MINIMAP_DOOR] = "pics/minimap/door.png",
-  [MINIMAP_DOOR_LOCKED] = "pics/minimap/door_locked.png",
-  [MINIMAP_DOOR_SECRET] = "pics/minimap/door_secret.png",
-  [MINIMAP_LEVER] = "pics/minimap/lever.png",
-  [MINIMAP_PLATE] = "pics/minimap/pressure_plate.png"
+  [MINIMAP_WALL] = "assets/minimap/wall.png",
+  [MINIMAP_FLOOR] = "assets/minimap/floor.png",
+  [MINIMAP_PLAYER] = "assets/minimap/party_marker.png",
+  [MINIMAP_UNEXPLORED] = "assets/minimap/unexplored.png",
+  [MINIMAP_DOOR] = "assets/minimap/door.png",
+  [MINIMAP_DOOR_LOCKED] = "assets/minimap/door_locked.png",
+  [MINIMAP_DOOR_SECRET] = "assets/minimap/door_secret.png",
+  [MINIMAP_LEVER] = "assets/minimap/lever.png",
+  [MINIMAP_PLATE] = "assets/minimap/pressure_plate.png"
 };
 
 /*
@@ -335,7 +335,7 @@ int           load_minimap_icons(t_sdl *sdl)
     fprintf(stderr, "Minimap frame allocation failed\n");
     return (-1);
   }
-  return (load_image(base_path, "pics/hud/automap_frame.png", MINIMAP_SIZE, MINIMAP_SIZE, sdl->minimap_frame));
+  return (load_image(base_path, "assets/hud/automap_frame.png", MINIMAP_SIZE, MINIMAP_SIZE, sdl->minimap_frame));
 }
 
 /*
@@ -361,7 +361,7 @@ int           load_hud_images(t_sdl *sdl)
   const char  *base_path;
 
   base_path = get_base_path();
-  return (load_hud_image(base_path, "pics/hud/status_bar.png", WIN_X, HUD_H, &sdl->hud_bar) || load_hud_image(base_path, "pics/hud/digits.png", 10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits) || load_hud_image(base_path, "pics/hud/keys.png", NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE, &sdl->hud_keys) || load_hud_image(base_path, "pics/hud/pistol.png", WEAPON_FRAMES * WEAPON_W, WEAPON_H, &sdl->weapon_img) ? -1 : 0);
+  return (load_hud_image(base_path, "assets/hud/status_bar.png", WIN_X, HUD_H, &sdl->hud_bar) || load_hud_image(base_path, "assets/hud/digits.png", 10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits) || load_hud_image(base_path, "assets/hud/keys.png", NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE, &sdl->hud_keys) || load_hud_image(base_path, "assets/hud/pistol.png", WEAPON_FRAMES * WEAPON_W, WEAPON_H, &sdl->weapon_img) ? -1 : 0);
 }
 
 /*

@@ -3,22 +3,22 @@
 # Same format as level1.txt (see src/level.c). The stairs in the north west
 # corner lead back up, next to the stairs of level 1.
 
-texture stones      pics/stones.png
-texture dirt        pics/dirt.png
-texture concrete    pics/concrete_wall.png
-texture door        pics/door.png
-texture door_silver pics/door_silver.png
+texture stones      assets/textures/stones.png
+texture dirt        assets/textures/dirt.png
+texture concrete    assets/textures/concrete_wall.png
+texture door        assets/textures/door.png
+texture door_silver assets/textures/door_silver.png
 
 floor . dirt stones
 wall  1 stones
 wall  2 concrete
 
-sprite pillar pics/sprites/pillar.png solid icon pics/minimap/pillar.png
-sprite arch   pics/sprites/stairs.png icon pics/minimap/stairs_up.png
-sprite medkit     pics/sprites/medkit.png
-sprite ammo       pics/sprites/ammo.png
-sprite treasure   pics/sprites/treasure.png
-sprite key_silver pics/sprites/key_silver.png
+sprite pillar assets/sprites/pillar.png solid icon assets/minimap/pillar.png
+sprite arch   assets/sprites/stairs.png icon assets/minimap/stairs_up.png
+sprite medkit     assets/sprites/medkit.png
+sprite ammo       assets/sprites/ammo.png
+sprite treasure   assets/sprites/treasure.png
+sprite key_silver assets/sprites/key_silver.png
 
 prop  P . pillar
 prop  a . arch

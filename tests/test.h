@@ -47,11 +47,11 @@ void      check_failed(const char *file, int line, const char *format, ...);
 // 'D'. It is
 // TEST_HEADER_LINES lines long, for the line numbers of errors.
 #define TEST_HEADER                                                       \
-  "texture t pics/wood.png\n"                                             \
+  "texture t assets/textures/wood.png\n"                                             \
   "floor . t t\n"                                                         \
   "wall 1 t\n"                                                            \
-  "sprite pillar pics/sprites/pillar.png solid\n"                         \
-  "sprite plant pics/sprites/plant.png\n"                                 \
+  "sprite pillar assets/sprites/pillar.png solid\n"                         \
+  "sprite plant assets/sprites/plant.png\n"                                 \
   "prop P . pillar\n"                                                     \
   "prop p . plant\n"                                                      \
   "door D . t\n"

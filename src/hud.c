@@ -5,9 +5,9 @@
 #include "raycaster.h"
 
 /*
-** The status bar, under the 3D view: pics/hud/status_bar.png, with the
+** The status bar, under the 3D view: assets/hud/status_bar.png, with the
 ** player's score, lives, health, ammunition and keys drawn over its boxes
-** (see the HUD_* defines). Numbers use the digits of pics/hud/digits.png.
+** (see the HUD_* defines). Numbers use the digits of assets/hud/digits.png.
 */
 
 /*

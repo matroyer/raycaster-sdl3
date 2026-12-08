@@ -178,7 +178,7 @@ static void   test_aim(t_level *level, t_player *player)
 //   row 2  1LD1S11   lever (2, 1) and the door (2, 2) it drives, the
 //   row 3  1.....1   secret wall (2, 4) the plate opens; start (3, 2)
 //   row 4  1111111   facing north
-#define MECHS  "texture u pics/stones.png\nlever L t u\nplate + .\n"         \
+#define MECHS  "texture u assets/textures/stones.png\nlever L t u\nplate + .\n"         \
                "secret S 1 .\nteleport T .\nlink 2 1 2 2\nlink 1 4 2 4\n" \
                "link 1 1 3 5\nstart 3 2 n\nmap\n1111111\n1T..+.1\n"       \
                "1LD1S11\n1.....1\n1111111\n"

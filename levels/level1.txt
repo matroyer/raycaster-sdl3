@@ -12,18 +12,18 @@
 # Each line of the grid is a row of the map, north at the top, like on the
 # minimap; cells are (row, column).
 
-texture concrete    pics/concrete_wall.png
-texture bricks      pics/bricks_orange.png
-texture dirt        pics/dirt.png
-texture stones      pics/stones.png
-texture grass       pics/grass.png
-texture cobbles     pics/cobblestones.png
-texture wood        pics/wood.png
-texture door        pics/door.png
-texture lever_off   pics/lever_off.png
-texture lever_on    pics/lever_on.png
-texture plate       pics/plate.png
-texture door_gold   pics/door_gold.png
+texture concrete    assets/textures/concrete_wall.png
+texture bricks      assets/textures/bricks_orange.png
+texture dirt        assets/textures/dirt.png
+texture stones      assets/textures/stones.png
+texture grass       assets/textures/grass.png
+texture cobbles     assets/textures/cobblestones.png
+texture wood        assets/textures/wood.png
+texture door        assets/textures/door.png
+texture lever_off   assets/textures/lever_off.png
+texture lever_on    assets/textures/lever_on.png
+texture plate       assets/textures/plate.png
+texture door_gold   assets/textures/door_gold.png
 
 floor . cobbles wood
 floor _ plate   wood
@@ -33,15 +33,15 @@ wall  3 dirt
 wall  4 stones
 wall  5 grass
 
-sprite pillar pics/sprites/pillar.png solid icon pics/minimap/pillar.png
-sprite barrel pics/sprites/barrel.png solid
-sprite plant  pics/sprites/plant.png
-sprite glow   pics/sprites/teleport.png icon pics/minimap/teleporter.png
-sprite arch   pics/sprites/stairs.png icon pics/minimap/stairs_down.png
-sprite medkit   pics/sprites/medkit.png
-sprite ammo     pics/sprites/ammo.png
-sprite treasure pics/sprites/treasure.png
-sprite key_gold pics/sprites/key_gold.png
+sprite pillar assets/sprites/pillar.png solid icon assets/minimap/pillar.png
+sprite barrel assets/sprites/barrel.png solid
+sprite plant  assets/sprites/plant.png
+sprite glow   assets/sprites/teleport.png icon assets/minimap/teleporter.png
+sprite arch   assets/sprites/stairs.png icon assets/minimap/stairs_down.png
+sprite medkit   assets/sprites/medkit.png
+sprite ammo     assets/sprites/ammo.png
+sprite treasure assets/sprites/treasure.png
+sprite key_gold assets/sprites/key_gold.png
 
 prop  P . pillar
 prop  B . barrel

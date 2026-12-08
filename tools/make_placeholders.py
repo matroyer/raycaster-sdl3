@@ -135,7 +135,7 @@ def treasure():
 # Locked doors: the door's wood with the bands and lock in a metal color
 
 def lock_door(color):
-    img = Image.open("pics/door.png").convert("RGBA")
+    img = Image.open("assets/textures/door.png").convert("RGBA")
     px = img.load()
     for y in list(range(54, 74)) + list(range(182, 202)):
         for x in range(256):
@@ -241,17 +241,17 @@ def pistol():
 
 def main():
     for name, img in (
-        ("pics/sprites/medkit.png", medkit()),
-        ("pics/sprites/ammo.png", ammo()),
-        ("pics/sprites/key_gold.png", key(GOLD)),
-        ("pics/sprites/key_silver.png", key(SILVER)),
-        ("pics/sprites/treasure.png", treasure()),
-        ("pics/door_gold.png", lock_door(GOLD)),
-        ("pics/door_silver.png", lock_door(SILVER)),
-        ("pics/hud/status_bar.png", status_bar()),
-        ("pics/hud/digits.png", digits()),
-        ("pics/hud/keys.png", keys()),
-        ("pics/hud/pistol.png", pistol()),
+        ("assets/sprites/medkit.png", medkit()),
+        ("assets/sprites/ammo.png", ammo()),
+        ("assets/sprites/key_gold.png", key(GOLD)),
+        ("assets/sprites/key_silver.png", key(SILVER)),
+        ("assets/sprites/treasure.png", treasure()),
+        ("assets/textures/door_gold.png", lock_door(GOLD)),
+        ("assets/textures/door_silver.png", lock_door(SILVER)),
+        ("assets/hud/status_bar.png", status_bar()),
+        ("assets/hud/digits.png", digits()),
+        ("assets/hud/keys.png", keys()),
+        ("assets/hud/pistol.png", pistol()),
     ):
         img.save(name)
         print(name, img.size)

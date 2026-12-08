@@ -126,11 +126,11 @@ static bool   props_change_view(const char *text, double door_open, double forwa
 */
 static void   test_zbuffer(void)
 {
-  static const char *head = "texture w pics/concrete_wall.png\ntexture f pics/cobblestones.png\n"
+  static const char *head = "texture w assets/textures/concrete_wall.png\ntexture f assets/textures/cobblestones.png\n"
     "floor . f f\nwall 1 w\n"
-    "sprite pillar pics/sprites/pillar.png solid\n"
-    "sprite barrel pics/sprites/barrel.png solid\n"
-    "prop P . pillar\nprop B . barrel\ntexture d pics/door.png\n"
+    "sprite pillar assets/sprites/pillar.png solid\n"
+    "sprite barrel assets/sprites/barrel.png solid\n"
+    "prop P . pillar\nprop B . barrel\ntexture d assets/textures/door.png\n"
     "door D . d\nstart 4 2 n\nmap\n";
   char        *text;
   bool        center;
@@ -202,7 +202,7 @@ static void   test_fade(void)
   int         faint;
   int         changed;
 
-  if (load_game(&game, "texture w pics/concrete_wall.png\n" "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n" "sprite plant pics/sprites/plant.png\nprop p . plant\n" "start 4 2 n\nmap\n11111\n1...1\n1...1\n1.p.1\n1...1\n" "11111\n") != 0)
+  if (load_game(&game, "texture w assets/textures/concrete_wall.png\n" "texture f assets/textures/cobblestones.png\nfloor . f f\nwall 1 w\n" "sprite plant assets/sprites/plant.png\nprop p . plant\n" "start 4 2 n\nmap\n11111\n1...1\n1...1\n1.p.1\n1...1\n" "11111\n") != 0)
     check_failed(__FILE__, __LINE__, "the fade level does not load");
   else
   {
@@ -229,7 +229,7 @@ static void   test_solid_near(void)
   int         near;
   int         changed;
 
-  if (load_game(&game, "texture w pics/concrete_wall.png\n" "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n" "sprite pillar pics/sprites/pillar.png solid\n" "prop P . pillar\nstart 4 2 n\nmap\n11111\n1...1\n1...1\n" "1.P.1\n1...1\n11111\n") != 0)
+  if (load_game(&game, "texture w assets/textures/concrete_wall.png\n" "texture f assets/textures/cobblestones.png\nfloor . f f\nwall 1 w\n" "sprite pillar assets/sprites/pillar.png solid\n" "prop P . pillar\nstart 4 2 n\nmap\n11111\n1...1\n1...1\n" "1.P.1\n1...1\n11111\n") != 0)
     check_failed(__FILE__, __LINE__, "the pillar level does not load");
   else
   {

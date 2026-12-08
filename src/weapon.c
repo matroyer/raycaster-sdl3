@@ -31,7 +31,7 @@ bool          fire_weapon(t_player *player, Uint64 now)
 }
 
 /*
-** The frame of pics/hud/pistol.png to draw at the time now: 0 at rest, then
+** The frame of assets/hud/pistol.png to draw at the time now: 0 at rest, then
 ** one frame per WEAPON_FRAME_NS after a shot (frames 1 to WEAPON_FRAMES - 1),
 ** and back to rest.
 */

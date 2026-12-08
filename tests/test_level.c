@@ -72,7 +72,7 @@ static void   test_valid(void)
   free_level(&level);
 
   // Per-face walls, and a start on a non solid sprite
-  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nwall 2 t u t u\n" "start 0 0 w\nmap\np2\n"), 0);
+  CHECK_INT(parse_text(&level, "texture u assets/textures/stones.png\nwall 2 t u t u\n" "start 0 0 w\nmap\np2\n"), 0);
   CHECK_INT(level_cell(&level, 0, 1)->wall_tex[FACE_N], 0);
   CHECK_INT(level_cell(&level, 0, 1)->wall_tex[FACE_E], 1);
   free_level(&level);
@@ -94,7 +94,7 @@ static void   test_valid(void)
   CHECK(level.doors == NULL && level.nb_doors == 0);
 
   // Mechanisms and their links
-  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nlever L t u\n" "plate + p\nsecret S 1 .\nteleport T .\n" "link 1 0 1 1\nlink 0 0 1 2\nlink 0 0 1 1\n" "link 2 2 0 1\nstart 2 0 n\nmap\n+.1\nLDS\n.1T\n"), 0);
+  CHECK_INT(parse_text(&level, "texture u assets/textures/stones.png\nlever L t u\n" "plate + p\nsecret S 1 .\nteleport T .\n" "link 1 0 1 1\nlink 0 0 1 2\nlink 0 0 1 1\n" "link 2 2 0 1\nstart 2 0 n\nmap\n+.1\nLDS\n.1T\n"), 0);
   CHECK_INT(level.nb_mechs, 4);
   CHECK_INT(level_cell(&level, 0, 0)->mech, 0);
   CHECK_INT(level_cell(&level, 0, 0)->sprite, 1);
@@ -152,7 +152,7 @@ static void   test_errors(void)
     "start 0 0 n\nmap\nP\n",
     "start 0 0 up\nmap\n.\n",
     "start -1 0 n\nmap\n.\n",
-    "texture t pics/wood.png\nstart 0 0 n\nmap\n.\n",
+    "texture t assets/textures/wood.png\nstart 0 0 n\nmap\n.\n",
     "floor . t t\nstart 0 0 n\nmap\n.\n",
     "floor ab t t\nstart 0 0 n\nmap\n.\n",
     "floor x nope t\nstart 0 0 n\nmap\n.\n",
