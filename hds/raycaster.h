@@ -62,9 +62,10 @@
 #define FACING_N        2
 #define FACING_W        3
 #define PLANE_LEN       0.66
-// Walking speed (cells per second); the mouse turns MOUSE_SENS radians per
-// pixel
+// Walking speed (cells per second), multiplied by SPRINT_MULT while sprinting
+// (Shift); the mouse turns MOUSE_SENS radians per pixel
 #define MOVE_SPEED      3.0
+#define SPRINT_MULT     1.6
 #define MOUSE_SENS      0.0025
 // The player is a square of half side PLAYER_RADIUS for the collisions:
 // it fits in a corridor one cell wide, such as a door's
@@ -76,7 +77,7 @@
 // within USE_REACH cells
 #define USE_REACH       1.0
 
-_Static_assert(MOVE_SPEED * MAX_FRAME_NS / 1e9 < PLAYER_RADIUS,
+_Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_FRAME_NS / 1e9 < PLAYER_RADIUS,
                "a step of MAX_FRAME_NS could go through a wall");
 
 // The player carries the light: light_factor (color.c) falls off as
@@ -305,11 +306,12 @@ typedef struct      s_player
 } t_player;
 
 // The movement asked this frame, each -1, 0 or 1: forward (or back),
-// strafe to the right (or left)
+// strafe to the right (or left), and whether the player sprints
 typedef struct      s_move
 {
   int             forward;
   int             strafe;
+  bool            sprint;
 } t_move;
 
 // One ray of the wall pass, cast for each screen column (see render.c).

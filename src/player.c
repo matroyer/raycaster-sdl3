@@ -177,27 +177,27 @@ void          move_player(t_player *player, t_level *level, double dx, double dy
 
 /*
 ** Applies move over the frame time dt (at most MAX_FRAME_NS), ending at
-** the time now: walks at MOVE_SPEED in the direction asked,
-** diagonals included.
+** the time now: walks at MOVE_SPEED (times SPRINT_MULT when sprinting) in
+** the direction asked, diagonals included.
 */
 void          update_player(t_player *player, t_level *level, const t_move *move,
                             Uint64 dt, Uint64 now)
 {
-  double      secs;
+  double      dist;
   double      mx;
   double      my;
   double      len;
 
   if (dt > MAX_FRAME_NS)
     dt = MAX_FRAME_NS;
-  secs = dt / 1e9;
+  dist = dt / 1e9 * (move->sprint ? MOVE_SPEED * SPRINT_MULT : MOVE_SPEED);
   mx = player->dir_x * move->forward + player->dir_y * move->strafe;
   my = player->dir_y * move->forward - player->dir_x * move->strafe;
   len = sqrt(mx * mx + my * my);
   if (len == 0)
     return;
-  mx *= MOVE_SPEED * secs / len;
-  my *= MOVE_SPEED * secs / len;
+  mx *= dist / len;
+  my *= dist / len;
   move_player(player, level, mx, my, now);
 }
 

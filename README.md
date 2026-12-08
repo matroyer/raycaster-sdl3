@@ -18,6 +18,7 @@ The player moves freely, first person shooter style, and turns with the mouse, w
 
 - `W` Move forward
 - `S` Move backward
+- `Shift` Sprint
 - `A` / `D` Strafe left / right
 - Mouse Turn
 - `Space` / `E` Use what the player looks at: open or close a door, pull a lever

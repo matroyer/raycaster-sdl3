@@ -128,29 +128,38 @@ static void   test_walk(t_level *level, t_player *player)
   t_move      move;
 
   place_player(player, level, 4, 3, FACING_N);
-  move = (t_move){1, 0};
+  move = (t_move){1, 0, false};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - FRAME_DIST, 3.5);
-  move = (t_move){-1, 0};
+  move = (t_move){-1, 0, false};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5, 3.5);
   // Facing north, the right is east, +y
-  move = (t_move){0, 1};
+  move = (t_move){0, 1, false};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5, 3.5 + FRAME_DIST);
-  move = (t_move){0, -1};
+  move = (t_move){0, -1, false};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5, 3.5);
-  move = (t_move){1, 1};
+  move = (t_move){1, 1, false};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - FRAME_DIST / sqrt(2), 3.5 + FRAME_DIST / sqrt(2));
+  // Sprinting walks SPRINT_MULT times as far, diagonals included
+  place_player(player, level, 4, 3, FACING_N);
+  move = (t_move){1, 0, true};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5 - FRAME_DIST * SPRINT_MULT, 3.5);
+  move = (t_move){-1, 1, true};
+  update_player(player, level, &move, FRAME_NS, 0);
+  check_pos(player, 4.5 - FRAME_DIST * SPRINT_MULT + FRAME_DIST * SPRINT_MULT / sqrt(2),
+            3.5 + FRAME_DIST * SPRINT_MULT / sqrt(2));
   // A stall of a second walks no further than MAX_FRAME_NS
   place_player(player, level, 4, 3, FACING_N);
-  move = (t_move){1, 0};
+  move = (t_move){1, 0, false};
   update_player(player, level, &move, 1000000000, 0);
   check_pos(player, 4.5 - MOVE_SPEED * MAX_FRAME_NS / 1e9, 3.5);
   // Nothing held, nothing moves
-  move = (t_move){0, 0};
+  move = (t_move){0, 0, false};
   update_player(player, level, &move, FRAME_NS, 0);
   check_pos(player, 4.5 - MOVE_SPEED * MAX_FRAME_NS / 1e9, 3.5);
 }
