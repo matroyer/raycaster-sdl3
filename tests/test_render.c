@@ -55,9 +55,18 @@ static void   test_smoke(void)
       render_scene(&game);
       draw_full_map(&game);
     }
-    // The scene is lit around the player: the bottom center is not black
+    // The scene is lit around the player: the bottom center of the view is
+    // not black, and the rows of the status bar are left alone
+    for (int i = VIEW_H * WIN_X; i < WIN_X * WIN_Y; i++)
+      game.sdl.buffer[i] = 0xDEADBEEF;
     render_scene(&game);
-    CHECK(game.sdl.buffer[(WIN_Y - 1) * WIN_X + WIN_X / 2] != 0);
+    CHECK(game.sdl.buffer[(VIEW_H - 1) * WIN_X + WIN_X / 2] != 0);
+    for (int i = VIEW_H * WIN_X; i < WIN_X * WIN_Y; i++)
+      if (game.sdl.buffer[i] != 0xDEADBEEF)
+      {
+        check_failed(__FILE__, __LINE__, "the scene wrote in the status bar");
+        break;
+      }
   }
   free_game(&game);
 }

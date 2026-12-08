@@ -53,7 +53,8 @@ int           main(void)
     {"player", test_player},
     {"color", test_color},
     {"render", test_render},
-    {"mechanism", test_mechanism}
+    {"mechanism", test_mechanism},
+    {"stats", test_stats}
   };
   int         failures;
 

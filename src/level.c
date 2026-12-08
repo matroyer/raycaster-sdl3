@@ -23,11 +23,20 @@
 **                                   (without one, they show as floor).
 **   prop <char> <tile> <sprite>     a floor tile (defined above) with that
 **                                   sprite at the center of the cell
-**   door <char> <tile> <texture>    a door on a floor tile without sprite:
+**   item <char> <tile> <sprite> <kind> [amount]
+**                                   a floor tile with a sprite that the
+**                                   player picks up by walking onto it
+**                                   (the sprite must not be solid). The
+**                                   kind is health (amount 25 by default),
+**                                   ammo (8), treasure (100: the score),
+**                                   gold_key or silver_key (no amount)
+**   door <char> <tile> <texture> [gold|silver]
+**                                   a door on a floor tile without sprite:
 **                                   a panel with that texture across the
 **                                   middle of the cell, that slides aside.
 **                                   It must stand between two walls, on
-**                                   opposite sides.
+**                                   opposite sides. With a color, it opens
+**                                   only for a player holding that key.
 **   lever <char> <off> <on>         a wall whose faces all show the
 **                                   texture off, or on once used; using
 **                                   it toggles its targets
@@ -57,7 +66,7 @@
 ** Every row has the same length and every character must be a tile.
 ** The grid does not need a solid border: rays and the player stop at its
 ** edge.
-** Tiles made from another tile (prop, door, plate, secret, teleport,
+** Tiles made from another tile (prop, item, door, plate, secret, teleport,
 ** stairs) take
 ** a copy of it, which cannot be a mechanism; a plate or a teleporter may
 ** hold a sprite that is not solid.
@@ -173,6 +182,8 @@ static int    parse_floor(t_parser *p, char **words, int nb_words)
   cell.sprite = -1;
   cell.door = -1;
   cell.mech = -1;
+  cell.item = PICKUP_NONE;
+  cell.amount = 0;
   cell.explored = false;
   if (cell.floor_tex < 0 || cell.ceiling_tex < 0)
     return (-1);
@@ -204,6 +215,8 @@ static int    parse_wall(t_parser *p, char **words, int nb_words)
   cell.sprite = -1;
   cell.door = -1;
   cell.mech = -1;
+  cell.item = PICKUP_NONE;
+  cell.amount = 0;
   cell.explored = false;
   p->tiles[c] = cell;
   p->defined[c] = true;
@@ -257,6 +270,8 @@ static int    base_tile(t_parser *p, const char *word, int type)
                         type == CELL_FLOOR ? "floor" : "wall"));
   if (p->is_mech[base])
     return (parse_error(p, "tile '%c' is a mechanism", base));
+  if (p->tiles[base].item != PICKUP_NONE)
+    return (parse_error(p, "tile '%c' is a pickup", base));
   return (base);
 }
 
@@ -295,9 +310,89 @@ static int    parse_prop(t_parser *p, char **words, int nb_words)
 }
 
 /*
+** Parses a non-negative integer that is the whole word, or returns -1.
+*/
+static int    parse_count(const char *word)
+{
+  char        *end;
+  long        value;
+
+  value = SDL_strtol(word, &end, 10);
+  if (end == word || *end != '\0' || value < 0 || value > SDL_MAX_SINT32)
+    return (-1);
+  return ((int)value);
+}
+
+/*
+** The pickup kinds an item directive names, and the amount each is worth
+** unless the directive gives one (keys have none).
+*/
+static const struct
+{
+  const char  *name;
+  int         kind;
+  int         amount;
+} g_pickups[] =
+{
+  {"health", PICKUP_HEALTH, 25},
+  {"ammo", PICKUP_AMMO, 8},
+  {"treasure", PICKUP_TREASURE, 100},
+  {"gold_key", PICKUP_KEY_GOLD, 0},
+  {"silver_key", PICKUP_KEY_SILVER, 0}
+};
+
+/*
+** A tile made of an existing floor tile with a pickup sprite in its center.
+*/
+static int    parse_item(t_parser *p, char **words, int nb_words)
+{
+  t_cell      cell;
+  int         c;
+  int         base;
+  size_t      k;
+  int         amount;
+
+  if (nb_words != 5 && nb_words != 6)
+    return (parse_error(p, "usage: item <char> <tile> <sprite> <kind> [amount]"));
+  c = tile_char(p, words[1]);
+  if (c < 0)
+    return (-1);
+  base = floor_tile(p, words[2]);
+  if (base < 0)
+    return (-1);
+  cell = p->tiles[base];
+  cell.sprite = -1;
+  for (int i = 0; i < p->level->nb_sprites; i++)
+    if (SDL_strcmp(p->sprite_names[i], words[3]) == 0)
+      cell.sprite = i;
+  if (cell.sprite < 0)
+    return (parse_error(p, "unknown sprite '%s'", words[3]));
+  if (p->level->sprite_solid[cell.sprite])
+    return (parse_error(p, "a pickup cannot use the solid sprite '%s'", words[3]));
+  for (k = 0; k < SDL_arraysize(g_pickups); k++)
+    if (SDL_strcmp(g_pickups[k].name, words[4]) == 0)
+      break;
+  if (k == SDL_arraysize(g_pickups))
+    return (parse_error(p, "unknown pickup '%s'", words[4]));
+  amount = g_pickups[k].amount;
+  if (nb_words == 6 && amount == 0)
+    return (parse_error(p, "a %s has no amount", words[4]));
+  if (nb_words == 6)
+    amount = parse_count(words[5]);
+  if (amount <= 0 && nb_words == 6)
+    return (parse_error(p, "the amount must be a positive number, not '%s'",
+                        words[5]));
+  cell.item = g_pickups[k].kind;
+  cell.amount = amount;
+  p->tiles[c] = cell;
+  p->defined[c] = true;
+  return (0);
+}
+
+/*
 ** A door: a floor tile without sprite, with a panel across the cell. The
-** panel's texture is kept in wall_tex[0] until collect_doors makes the
-** door.
+** panel's texture is kept in wall_tex[0], and the key it needs in amount,
+** until collect_doors makes the door.
 */
 static int    parse_door(t_parser *p, char **words, int nb_words)
 {
@@ -305,8 +400,8 @@ static int    parse_door(t_parser *p, char **words, int nb_words)
   int         c;
   int         base;
 
-  if (nb_words != 4)
-    return (parse_error(p, "usage: door <char> <tile> <texture>"));
+  if (nb_words != 4 && nb_words != 5)
+    return (parse_error(p, "usage: door <char> <tile> <texture> [gold|silver]"));
   c = tile_char(p, words[1]);
   if (c < 0)
     return (-1);
@@ -320,6 +415,14 @@ static int    parse_door(t_parser *p, char **words, int nb_words)
   cell.wall_tex[0] = find_texture(p, words[3]);
   if (cell.wall_tex[0] < 0)
     return (-1);
+  cell.item = PICKUP_NONE;
+  cell.amount = 0;
+  if (nb_words == 5 && SDL_strcmp(words[4], "gold") == 0)
+    cell.amount = KEY_GOLD;
+  else if (nb_words == 5 && SDL_strcmp(words[4], "silver") == 0)
+    cell.amount = KEY_SILVER;
+  else if (nb_words == 5)
+    return (parse_error(p, "a door's key is gold or silver, not '%s'", words[4]));
   p->tiles[c] = cell;
   p->defined[c] = true;
   return (0);
@@ -362,6 +465,8 @@ static int    parse_lever(t_parser *p, char **words, int nb_words)
   cell.sprite = -1;
   cell.door = -1;
   cell.mech = -1;
+  cell.item = PICKUP_NONE;
+  cell.amount = 0;
   cell.explored = false;
   define_mech(p, c, &cell, MECH_LEVER);
   p->tile_mechs[c].tex_off = off;
@@ -414,20 +519,6 @@ static int    parse_secret(t_parser *p, char **words, int nb_words)
   define_mech(p, c, &p->tiles[wall], MECH_SECRET);
   p->tile_mechs[c].open_cell = p->tiles[floor];
   return (0);
-}
-
-/*
-** Parses a non-negative integer that is the whole word, or returns -1.
-*/
-static int    parse_count(const char *word)
-{
-  char        *end;
-  long        value;
-
-  value = SDL_strtol(word, &end, 10);
-  if (end == word || *end != '\0' || value < 0 || value > SDL_MAX_SINT32)
-    return (-1);
-  return ((int)value);
 }
 
 /*
@@ -586,6 +677,8 @@ static int    parse_directive(t_parser *p, char **words, int nb_words)
     return (parse_sprite(p, words, nb_words));
   if (SDL_strcmp(words[0], "prop") == 0)
     return (parse_prop(p, words, nb_words));
+  if (SDL_strcmp(words[0], "item") == 0)
+    return (parse_item(p, words, nb_words));
   if (SDL_strcmp(words[0], "door") == 0)
     return (parse_door(p, words, nb_words));
   if (SDL_strcmp(words[0], "lever") == 0)
@@ -669,6 +762,8 @@ static int    collect_props(t_parser *p)
       level->props[level->nb_props].x = x + 0.5;
       level->props[level->nb_props].y = y + 0.5;
       level->props[level->nb_props].sprite = cell->sprite;
+      level->props[level->nb_props].item = cell->item;
+      level->props[level->nb_props].amount = cell->amount;
       level->props[level->nb_props].dist = 0;
       level->nb_props++;
     }
@@ -713,7 +808,9 @@ static int    make_door(t_parser *p, int x, int y)
   door->y = y;
   door->axis = walls_y ? 0 : 1;
   door->tex = cell->wall_tex[0];
+  door->key = cell->amount;
   cell->wall_tex[0] = -1;
+  cell->amount = 0;
   cell->door = level->nb_doors++;
   return (0);
 }

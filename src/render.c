@@ -149,12 +149,12 @@ static void   calc_wall_height(t_ray *ray)
   if (ray->perp_wall_dist < MIN_WALL_DIST)
     ray->perp_wall_dist = MIN_WALL_DIST;
   ray->line_height = (int)(WIN_Y / ray->perp_wall_dist);
-  ray->draw_start = -ray->line_height / 2 + WIN_Y / 2;
+  ray->draw_start = -ray->line_height / 2 + VIEW_H / 2;
   if (ray->draw_start < 0)
     ray->draw_start = 0;
-  ray->draw_end = ray->line_height / 2 + WIN_Y / 2;
-  if (ray->draw_end >= WIN_Y)
-    ray->draw_end = WIN_Y - 1;
+  ray->draw_end = ray->line_height / 2 + VIEW_H / 2;
+  if (ray->draw_end >= VIEW_H)
+    ray->draw_end = VIEW_H - 1;
 }
 
 static int    calc_tex_x(const t_player *player, const t_ray *ray)
@@ -218,7 +218,7 @@ static void   draw_vert_line(t_sdl *sdl, const t_player *player,
   step /= (1 << level);
   column = sdl->textures[ray->tex].wall[level]
     + (calc_tex_x(player, ray) >> level) * tex_h;
-  tex_pos = (ray->draw_start - WIN_Y / 2 + ray->line_height / 2) * step;
+  tex_pos = (ray->draw_start - VIEW_H / 2 + ray->line_height / 2) * step;
   shade = light_factor(ray->perp_wall_dist);
   for (int y = ray->draw_start; y <= ray->draw_end; y++)
   {
@@ -230,7 +230,7 @@ static void   draw_vert_line(t_sdl *sdl, const t_player *player,
 
 /*
 ** Floor casting, one horizontal scanline at a time. Each floor row y is
-** mirrored by the ceiling row WIN_Y - y - 1, which is at the same distance
+** mirrored by the ceiling row VIEW_H - y - 1, which is at the same distance
 ** and over the same cells. Rows are sampled at the pixel center (+ 0.5) so
 ** the horizon never divides by zero and every row of the screen gets filled.
 ** The mip level is picked per row from the texel step along the row and the
@@ -267,9 +267,9 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
 
   ray_x0 = player->dir_x - player->plane_x;
   ray_y0 = player->dir_y - player->plane_y;
-  for (int y = WIN_Y / 2; y < WIN_Y; y++)
+  for (int y = VIEW_H / 2; y < VIEW_H; y++)
   {
-    row_pos = y - WIN_Y / 2 + 0.5;
+    row_pos = y - VIEW_H / 2 + 0.5;
     row_dist = (0.5 * WIN_Y) / row_pos;
     step_x = row_dist * 2 * player->plane_x / WIN_X;
     step_y = row_dist * 2 * player->plane_y / WIN_X;
@@ -281,7 +281,7 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
     step_wx = (Sint64)(step_x * FIX_ONE);
     step_wy = (Sint64)(step_y * FIX_ONE);
     floor_row = sdl->buffer + y * WIN_X;
-    ceiling_row = sdl->buffer + (WIN_Y - y - 1) * WIN_X;
+    ceiling_row = sdl->buffer + (VIEW_H - y - 1) * WIN_X;
     shade = light_factor(row_dist);
     last_floor = level_cell(level, player->cell_x, player->cell_y);
     for (int x = 0; x < WIN_X; x++)
@@ -322,8 +322,8 @@ void          cast_column(const t_level *level, const t_player *player,
 }
 
 /*
-** Draws the 3D view into the buffer: the floor and ceiling fill every
-** pixel, then one ray per column draws the walls over them. Columns whose
+** Draws the 3D view into the top VIEW_H rows of the buffer (the status bar
+** takes the rest): the floor and ceiling fill every pixel of them, then one ray per column draws the walls over them. Columns whose
 ** ray leaves the level keep the floor and ceiling, black past the edge.
 ** The z-buffer keeps each column's wall distance (infinite without a wall),
 ** so the sprites, drawn last, are hidden behind the walls.

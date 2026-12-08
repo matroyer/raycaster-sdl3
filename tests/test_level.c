@@ -51,6 +51,33 @@ static void   test_valid(void)
   CHECK(!level.sprite_solid[2] && level.sprite_solid[3]);
   free_level(&level);
 
+  // Pickups, with their default or given amounts, and a door with a key
+  CHECK_INT(parse_text(&level, "item h . plant health\nitem a . plant ammo 5\n"
+                       "item t . plant treasure\nitem g . plant gold_key\n"
+                       "item s . plant silver_key\ndoor K . t gold\n"
+                       "door L . t silver\nstart 0 0 s\nmap\n.hatgs\n"
+                       "1K1L1.\n"), 0);
+  CHECK_INT(level_cell(&level, 0, 1)->item, PICKUP_HEALTH);
+  CHECK_INT(level_cell(&level, 0, 1)->amount, 25);
+  CHECK_INT(level_cell(&level, 0, 2)->item, PICKUP_AMMO);
+  CHECK_INT(level_cell(&level, 0, 2)->amount, 5);
+  CHECK_INT(level_cell(&level, 0, 3)->item, PICKUP_TREASURE);
+  CHECK_INT(level_cell(&level, 0, 3)->amount, 100);
+  CHECK_INT(level_cell(&level, 0, 4)->item, PICKUP_KEY_GOLD);
+  CHECK_INT(level_cell(&level, 0, 5)->item, PICKUP_KEY_SILVER);
+  CHECK_INT(level.nb_props, 5);
+  for (int i = 0; i < level.nb_props; i++)
+    CHECK(level.props[i].item != PICKUP_NONE);
+  CHECK_INT(level_cell(&level, 1, 0)->item, PICKUP_NONE);
+  CHECK_INT(level.nb_doors, 2);
+  CHECK_INT(level.doors[0].key, KEY_GOLD);
+  CHECK_INT(level.doors[1].key, KEY_SILVER);
+  CHECK_INT(level_cell(&level, 1, 1)->amount, 0);
+  free_level(&level);
+  CHECK_INT(parse_text(&level, "start 0 0 s\nmap\n.\n.\n"), 0);
+  CHECK_INT(level.nb_props, 0);
+  free_level(&level);
+
   // Per-face walls, and a start on a non solid sprite
   CHECK_INT(parse_text(&level, "texture u pics/stones.png\nwall 2 t u t u\n"
                        "start 0 0 w\nmap\np2\n"), 0);
@@ -158,6 +185,20 @@ static void   test_errors(void)
     "door X 1 t\nstart 0 0 n\nmap\n.\n",
     "door X p t\nstart 0 0 n\nmap\n.\n",
     "door X . t t\nstart 0 0 n\nmap\n.\n",
+    "door X . t gold x\nstart 0 0 n\nmap\n.\n",
+    "door X . t bronze\nstart 0 0 n\nmap\n.\n",
+    "item X . plant\nstart 0 0 n\nmap\n.\n",
+    "item X . plant health 1 2\nstart 0 0 n\nmap\n.\n",
+    "item X . nope health\nstart 0 0 n\nmap\n.\n",
+    "item X . pillar health\nstart 0 0 n\nmap\n.\n",
+    "item X 1 plant health\nstart 0 0 n\nmap\n.\n",
+    "item X . plant sword\nstart 0 0 n\nmap\n.\n",
+    "item X . plant health 0\nstart 0 0 n\nmap\n.\n",
+    "item X . plant health -3\nstart 0 0 n\nmap\n.\n",
+    "item X . plant health many\nstart 0 0 n\nmap\n.\n",
+    "item X . plant gold_key 2\nstart 0 0 n\nmap\n.\n",
+    "item X . plant ammo\nprop Y X plant\nstart 0 0 n\nmap\n.\n",
+    "item X . plant ammo\nplate Y X\nstart 0 0 n\nmap\n.\n",
     "start 0 0 n\nmap\n.D.\n",
     "start 0 0 n\nmap\n.1.\n1D1\n.1.\n",
     "start 0 0 n\nmap\n..\n1D\n",

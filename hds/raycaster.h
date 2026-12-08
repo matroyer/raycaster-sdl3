@@ -10,9 +10,15 @@
 #include <stdio.h>
 #include <math.h>
 
-// Window
+// Window. The status bar (see hud.c) takes the HUD_H bottom rows, the 3D
+// view the VIEW_H rows above it. The view is projected as if it were
+// WIN_Y tall, then cropped to VIEW_H, so the bar does not squash it.
 #define WIN_X           1280
 #define WIN_Y           720
+#define HUD_H           100
+#define VIEW_H          (WIN_Y - HUD_H)
+
+_Static_assert(VIEW_H % 2 == 0, "VIEW_H must be even");
 
 // Level loaded at start, relative to the executable (format in level.c)
 #define LEVEL_FILE      "levels/level1.txt"
@@ -26,6 +32,23 @@
 // player can come close to them, but not through them.
 #define SPRITE_NEAR     0.2
 #define SPRITE_FADE     0.7
+// Pickups (see stats.c): a sprite on a floor that the player picks up by
+// walking onto it, if it helps: a medkit adds `amount` to the health, up
+// to MAX_HEALTH, ammo adds to the ammunition, up to MAX_AMMO, a key opens
+// the doors of its color, and a treasure adds `amount` to the score.
+#define PICKUP_NONE         0
+#define PICKUP_HEALTH       1
+#define PICKUP_AMMO         2
+#define PICKUP_KEY_GOLD     3
+#define PICKUP_KEY_SILVER   4
+#define PICKUP_TREASURE     5
+// The keys the player holds are a bit mask, and a locked door needs one
+#define KEY_GOLD        1
+#define KEY_SILVER      2
+#define MAX_HEALTH      100
+#define MAX_AMMO        99
+#define START_AMMO      8
+#define START_LIVES     3
 // Cell types. A door is a floor cell with a sliding panel across its
 // middle (see render.c and mechanism.c).
 #define CELL_FLOOR      0
@@ -145,6 +168,25 @@ _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
 _Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
                "the player icon does not fit in the minimap");
 
+// Status bar: pics/hud/status_bar.png (WIN_X x HUD_H) is drawn at the
+// bottom of the window, with the numbers over its boxes: digits.png holds
+// the digits 0 to 9, HUD_DIGIT_W x HUD_DIGIT_H each, side by side, and
+// keys.png a HUD_KEY_SIZE square icon per key (gold, then silver). The
+// HUD_*_X are the centers of the boxes, HUD_NUM_Y the top of the digits and
+// of the key icons in the bar, and the two key slots are HUD_KEY_STEP
+// apart: change them together with the image.
+#define HUD_DIGIT_W     24
+#define HUD_DIGIT_H     32
+#define HUD_KEY_SIZE    32
+#define HUD_NUM_Y       50
+#define HUD_SCORE_X     260
+#define HUD_LIVES_X     480
+#define HUD_HEALTH_X    660
+#define HUD_AMMO_X      860
+#define HUD_KEYS_X      1030
+#define HUD_KEY_STEP    60
+#define NB_KEYS         2
+
 // Shade factors are fixed point: SHADE_ONE is full brightness
 #define SHADE_SHIFT     8
 #define SHADE_ONE       (1 << SHADE_SHIFT)
@@ -189,6 +231,9 @@ typedef struct      s_sdl
   double          fps;
   Uint32          minimap_icons[NB_MINIMAP_ICONS][MINIMAP_ICON * MINIMAP_ICON];
   Uint32          *minimap_frame;
+  Uint32          *hud_bar;
+  Uint32          *hud_digits;
+  Uint32          *hud_keys;
   bool            map_open;
 } t_sdl;
 
@@ -197,7 +242,9 @@ typedef struct      s_sdl
 // where unused). sprite is the index of the sprite standing at the center
 // of a floor cell in the level's sprite list, or -1. door is the index of
 // a door cell's door in the level's doors, mech the index of the cell's
-// mechanism in the level's mechs, or -1.
+// mechanism in the level's mechs, or -1. item (PICKUP_*) and amount are
+// the pickup lying on the cell, which has a sprite then; while the level is
+// parsed, a door cell keeps the key it needs (KEY_*, or 0) in amount.
 typedef struct      s_cell
 {
   int             type;
@@ -207,6 +254,8 @@ typedef struct      s_cell
   int             sprite;
   int             door;
   int             mech;
+  int             item;
+  int             amount;
   bool            explored;
 } t_cell;
 
@@ -215,13 +264,15 @@ typedef struct      s_cell
 // follows (0: x, the panel lies on the line x + 0.5; 1: y). open goes from
 // 0 (closed) to 1 (slid fully aside); it slides from `from` towards target
 // (true: open) since anim_start (see mechanism.c). A linked door, the
-// target of a lever or a plate, only moves through them.
+// target of a lever or a plate, only moves through them. A door with a key
+// (KEY_*, or 0) only opens for a player who holds it.
 typedef struct      s_door
 {
   int             x;
   int             y;
   int             axis;
   int             tex;
+  int             key;
   bool            linked;
   bool            target;
   double          from;
@@ -253,13 +304,16 @@ typedef struct      s_mech
 } t_mech;
 
 // A sprite placed in the level, at (x, y) in map coordinates (the center of
-// its cell). dist is scratch space: the squared distance to the player, set
-// by draw_sprites to sort the sprites every frame.
+// its cell), with the pickup it is, if any (PICKUP_*, see the cell). dist is
+// scratch space: the squared distance to the player, set by draw_sprites to
+// sort the sprites every frame.
 typedef struct      s_prop
 {
   double          x;
   double          y;
   int             sprite;
+  int             item;
+  int             amount;
   double          dist;
 } t_prop;
 
@@ -294,9 +348,20 @@ typedef struct      s_level
   int             exit;
 } t_level;
 
+// What the player carries, shown by the status bar: health, ammunition,
+// score, lives and the keys held (a mask of KEY_*)
+typedef struct      s_stats
+{
+  int             health;
+  int             ammo;
+  int             score;
+  int             lives;
+  int             keys;
+} t_stats;
+
 // The player: the view drawn this frame (position, angle, direction,
-// camera plane), the cell of the position, and the plate the player
-// stands on that could not trigger yet (an index in mechs, or -1)
+// camera plane), the cell of the position, the plate the player stands on
+// that could not trigger yet (an index in mechs, or -1) and what they carry
 typedef struct      s_player
 {
   double          pos_x;
@@ -309,6 +374,7 @@ typedef struct      s_player
   int             cell_x;
   int             cell_y;
   int             pending_plate;
+  t_stats         stats;
 } t_player;
 
 // The movement asked this frame: forward (or back) and strafe to the right
@@ -369,6 +435,10 @@ void      free_textures(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
+int       load_hud_images(t_sdl *sdl);
+void      draw_hud(t_game *game);
+void      init_stats(t_stats *stats);
+bool      pick_up(t_stats *stats, int item, int amount);
 void      cast_column(const t_level *level, const t_player *player,
                       t_ray *ray, int x);
 void      render_scene(t_game *game);

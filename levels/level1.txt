@@ -7,8 +7,10 @@
 # plate <char> <floor tile>, secret <char> <wall tile> <floor tile>,
 # teleport <char> <floor tile>, stairs <char> <floor tile> <level> <x> <y>
 # <n|e|s|w>, link <x> <y> <x> <y>, start <x> <y> <n|e|s|w>, then map and
-# the grid. Each line of the grid is a row of the map, north at the top,
-# like on the minimap; cells are (row, column).
+# the grid. item <char> <floor tile> <sprite> <kind> [amount] is a pickup
+# and door <char> <floor tile> <texture> [gold|silver] a locked door.
+# Each line of the grid is a row of the map, north at the top, like on the
+# minimap; cells are (row, column).
 
 texture concrete    pics/concrete_wall.png
 texture bricks      pics/bricks_orange.png
@@ -21,6 +23,7 @@ texture door        pics/door.png
 texture lever_off   pics/lever_off.png
 texture lever_on    pics/lever_on.png
 texture plate       pics/plate.png
+texture door_gold   pics/door_gold.png
 
 floor . cobbles wood
 floor _ plate   wood
@@ -35,6 +38,10 @@ sprite barrel pics/sprites/barrel.png solid
 sprite plant  pics/sprites/plant.png
 sprite glow   pics/sprites/teleport.png icon pics/minimap/teleporter.png
 sprite arch   pics/sprites/stairs.png icon pics/minimap/stairs_down.png
+sprite medkit   pics/sprites/medkit.png
+sprite ammo     pics/sprites/ammo.png
+sprite treasure pics/sprites/treasure.png
+sprite key_gold pics/sprites/key_gold.png
 
 prop  P . pillar
 prop  B . barrel
@@ -43,6 +50,14 @@ prop  g . glow
 prop  a . arch
 
 door  D . door
+
+# The gold key, found in the maze, opens the room at the center of the hall
+door  G . door_gold gold
+
+item  H . medkit   health
+item  A . ammo     ammo
+item  T . treasure treasure
+item  k . key_gold gold_key
 
 # The lever opens the door into the maze (south west), the plate a secret
 # way in from the north, and each glowing teleporter sends to the other end
@@ -64,25 +79,25 @@ start 22 12 n
 map
 111111111111111111111111
 1BB.O.................p1
-1B.....................1
+1B........A............1
 1....P.....P...........1
 1.....22222....3.3.3...1
-1.....2...2............1
-1.....2...2....3...3...1
-1.....2...2............1
-1.....22D22....3.3.3...1
+1.....2.T.2............1
+1.....2.H.2....3.T.3...1
+1.....2T.T2............1
+1.....22G22....3.3.3...1
 1....P..p..P...........1
-1......................1
+1...................H..1
 1......................1
 1....................O.1
-1......................1
+1..A...................1
 1...+.........P...P....1
 1......................1
-1444S4444..............1
+1444S4444...........T..1
 14.4....4..............1
-14....5.4.....P...P....1
+14.k..5.4.....P...P....1
 14.4....L..............1
-14.444444...p..........1
+14.444444...p..H.......1
 14......D.......BB.....1
 144444444.............>1
 111111111111111111111111

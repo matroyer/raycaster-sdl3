@@ -65,5 +65,6 @@ void      test_player(void);
 void      test_color(void);
 void      test_render(void);
 void      test_mechanism(void);
+void      test_stats(void);
 
 #endif /* !TEST_H_ */

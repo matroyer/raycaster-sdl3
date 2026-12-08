@@ -27,10 +27,14 @@ The player moves freely, first person shooter style, and turns with the mouse, w
 
 The letter keys are read by position: on AZERTY they are `Z` / `S`, `Q` / `D` and `E`. The player slides along the walls.
 
+The status bar at the bottom shows the score, lives, health, ammunition and keys. Walking onto a medkit, ammo, a treasure or a key picks it up (a medkit or ammo stays where it is when the player is full); a gold or silver door only opens, with `Space` / `E`, for a player holding the key of its color.
+
 Doors slide aside, and can only be walked through once fully open; some only move through a lever or a pressure plate. Plates also open secret walls, teleporters send the player elsewhere in the level, and stairs lead to another level.
 
 The player carries the light, so nearby cells are bright and distant ones fade into the dark. The minimap in the top right corner starts hidden and is revealed three cells around the player as they explore.
 
+The images of the status bar, of the pickups and of the locked doors are placeholders, drawn by `python3 tools/make_placeholders.py` (needs Pillow).
+
 ## Levels
 
-The game starts in `levels/level1.txt`, whose stairs lead down to `levels/level2.txt`. A level is a text file: it declares the textures and the sprite images (PNGs with transparency, some of them solid), then the tiles (a character each: a floor with its floor and ceiling textures, a wall with one texture or one per face, a floor with a sprite standing in the middle of the cell, a door between two walls, a lever, a pressure plate, a secret wall, a teleporter or stairs to a cell of another level), the links between the mechanisms and what they drive, the start cell and facing, and finally the grid, north at the top. The format is described at the top of the file.
+The game starts in `levels/level1.txt`, whose stairs lead down to `levels/level2.txt`. A level is a text file: it declares the textures and the sprite images (PNGs with transparency, some of them solid), then the tiles (a character each: a floor with its floor and ceiling textures, a wall with one texture or one per face, a floor with a sprite standing in the middle of the cell, a pickup (medkit, ammo, treasure or key), a door between two walls, locked with a key or not, a lever, a pressure plate, a secret wall, a teleporter or stairs to a cell of another level), the links between the mechanisms and what they drive, the start cell and facing, and finally the grid, north at the top. The format is described at the top of the file.

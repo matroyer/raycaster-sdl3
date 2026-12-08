@@ -257,22 +257,22 @@ int           load_textures(t_sdl *sdl, const t_level *level)
 }
 
 /*
-** Loads a size x size PNG as row-major ARGB8888 (alpha kept) into dst.
+** Loads a w x h PNG as row-major ARGB8888 (alpha kept) into dst.
 */
-static int    load_icon(const char *base_path, const char *file, int size,
-                        Uint32 *dst)
+static int    load_image(const char *base_path, const char *file, int w, int h,
+                         Uint32 *dst)
 {
   SDL_Surface *surface;
   const Uint32 *row;
 
-  surface = open_png(base_path, file, SDL_PIXELFORMAT_ARGB8888, size, size);
+  surface = open_png(base_path, file, SDL_PIXELFORMAT_ARGB8888, w, h);
   if (!surface)
     return (-1);
-  for (int y = 0; y < size; y++)
+  for (int y = 0; y < h; y++)
   {
     row = (const Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
-    for (int x = 0; x < size; x++)
-      dst[y * size + x] = row[x];
+    for (int x = 0; x < w; x++)
+      dst[y * w + x] = row[x];
   }
   SDL_DestroySurface(surface);
   return (0);
@@ -311,7 +311,8 @@ int           load_sprite_textures(t_sdl *sdl, const t_level *level)
       fprintf(stderr, "Sprite icon allocation failed\n");
       return (-1);
     }
-    if (load_icon(base_path, level->sprite_icons[i], MINIMAP_ICON, tex->icon) != 0)
+    if (load_image(base_path, level->sprite_icons[i], MINIMAP_ICON,
+                    MINIMAP_ICON, tex->icon) != 0)
       return (-1);
   }
   return (0);
@@ -333,8 +334,8 @@ int           load_minimap_icons(t_sdl *sdl)
       fprintf(stderr, "Minimap icon %d has no file\n", i);
       return (-1);
     }
-    if (load_icon(base_path, g_minimap_files[i], MINIMAP_ICON,
-                  sdl->minimap_icons[i]) != 0)
+    if (load_image(base_path, g_minimap_files[i], MINIMAP_ICON, MINIMAP_ICON,
+                   sdl->minimap_icons[i]) != 0)
       return (-1);
   }
   sdl->minimap_frame = SDL_malloc((size_t)MINIMAP_SIZE * MINIMAP_SIZE
@@ -344,8 +345,41 @@ int           load_minimap_icons(t_sdl *sdl)
     fprintf(stderr, "Minimap frame allocation failed\n");
     return (-1);
   }
-  return (load_icon(base_path, "pics/hud/automap_frame.png", MINIMAP_SIZE,
-                    sdl->minimap_frame));
+  return (load_image(base_path, "pics/hud/automap_frame.png", MINIMAP_SIZE,
+                     MINIMAP_SIZE, sdl->minimap_frame));
+}
+
+/*
+** Loads one HUD image, w x h, into a new buffer.
+*/
+static int    load_hud_image(const char *base_path, const char *file, int w,
+                             int h, Uint32 **dst)
+{
+  *dst = SDL_malloc((size_t)w * h * sizeof(Uint32));
+  if (!*dst)
+  {
+    fprintf(stderr, "HUD image allocation failed\n");
+    return (-1);
+  }
+  return (load_image(base_path, file, w, h, *dst));
+}
+
+/*
+** Loads the images of the status bar (see hud.c): the bar, the digits and
+** the keys.
+*/
+int           load_hud_images(t_sdl *sdl)
+{
+  const char  *base_path;
+
+  base_path = get_base_path();
+  return (load_hud_image(base_path, "pics/hud/status_bar.png", WIN_X, HUD_H,
+                         &sdl->hud_bar)
+          || load_hud_image(base_path, "pics/hud/digits.png",
+                            10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits)
+          || load_hud_image(base_path, "pics/hud/keys.png",
+                            NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE,
+                            &sdl->hud_keys) ? -1 : 0);
 }
 
 /*
@@ -373,11 +407,17 @@ void          free_level_textures(t_sdl *sdl)
 }
 
 /*
-** Frees every image: the level's and the icons of the maps.
+** Frees every image: the level's, the icons of the maps and the HUD's.
 */
 void          free_textures(t_sdl *sdl)
 {
   SDL_free(sdl->minimap_frame);
   sdl->minimap_frame = NULL;
+  SDL_free(sdl->hud_bar);
+  sdl->hud_bar = NULL;
+  SDL_free(sdl->hud_digits);
+  sdl->hud_digits = NULL;
+  SDL_free(sdl->hud_keys);
+  sdl->hud_keys = NULL;
   free_level_textures(sdl);
 }

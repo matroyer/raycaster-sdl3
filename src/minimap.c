@@ -37,7 +37,7 @@ static const Uint32 *mech_icon(const t_game *game, const t_cell *cell)
 ** level, show the unexplored icon, so the level's edge is not given away.
 ** A floor cell with a sprite shows the sprite's icon if it has one (stairs
 ** and teleporters have one, set by the level). Then come the mechanisms
-** and the doors, a locked one if levers or plates drive it.
+** and the doors, a locked one if levers or plates drive it or it needs a key.
 */
 static const Uint32 *cell_icon(t_game *game, int x, int y)
 {
@@ -57,6 +57,7 @@ static const Uint32 *cell_icon(t_game *game, int x, int y)
     return (game->sdl.minimap_icons[MINIMAP_FLOOR]);
   if (cell->type == CELL_DOOR)
     return (game->sdl.minimap_icons[game->level.doors[cell->door].linked
+            || game->level.doors[cell->door].key
             ? MINIMAP_DOOR_LOCKED : MINIMAP_DOOR]);
   return (game->sdl.minimap_icons[MINIMAP_WALL]);
 }

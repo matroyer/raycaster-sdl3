@@ -39,7 +39,8 @@ int           init(t_game *game)
   init_player(&game->player, &game->level);
   if (load_textures(sdl, &game->level) != 0
       || load_sprite_textures(sdl, &game->level) != 0
-      || load_minimap_icons(sdl) != 0)
+      || load_minimap_icons(sdl) != 0
+      || load_hud_images(sdl) != 0)
     return (-1);
   if (!SDL_SetWindowRelativeMouseMode(sdl->window, true))
     fprintf(stderr,"Mouse capture unavailable (%s)\n",SDL_GetError());
@@ -154,7 +155,10 @@ void          raycaster(t_game *game)
     if (game->sdl.map_open)
       draw_full_map(game);
     else
+    {
       draw_minimap(game);
+      draw_hud(game);
+    }
     render_frame(&game->sdl);
     if (handle_events(game) != 0)
       done = true;

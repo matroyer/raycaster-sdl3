@@ -9,7 +9,7 @@
 ** closed at a constant speed, a full slide taking DOOR_ANIM_NS: it is
 ** toggled from wherever it is, so toggling it halfway makes it slide back.
 ** The player uses (Space or E) what they look at, within USE_REACH: a
-** door that is not linked, or a lever. Levers and plates toggle their targets: doors slide the other
+** door that is not linked, and whose key they hold if it has one, or a lever. Levers and plates toggle their targets: doors slide the other
 ** way, secret walls open for good. Plates, teleporters and stairs act
 ** when the player enters them (see player.c); stairs leave it to the
 ** main loop to change level (take_stairs).
@@ -155,15 +155,24 @@ t_mech        *front_lever(const t_player *player, const t_level *level)
 }
 
 /*
-** Whether the player looks at something to use: a door that no lever or
-** plate drives, or a lever.
+** Whether the player can use door directly: no lever or plate drives it,
+** and they hold its key, if it has one.
+*/
+static bool   door_usable(const t_player *player, const t_door *door)
+{
+  return (!door->linked && (player->stats.keys & door->key) == door->key);
+}
+
+/*
+** Whether the player looks at something to use: a door they can open (see
+** door_usable), or a lever.
 */
 bool          can_use(const t_player *player, const t_level *level)
 {
   const t_door *door;
 
   door = front_door(player, level);
-  return ((door && !door->linked) || front_lever(player, level));
+  return ((door && door_usable(player, door)) || front_lever(player, level));
 }
 
 /*
@@ -249,7 +258,7 @@ void          use_front(t_player *player, t_level *level, Uint64 now)
 
   door = front_door(player, level);
   lever = front_lever(player, level);
-  if (door && !door->linked)
+  if (door && door_usable(player, door))
     toggle_door(level, door, player, now);
   else if (lever)
     trigger_mech(level, lever, player, now);
@@ -287,7 +296,8 @@ int           take_stairs(t_game *game)
   {
     fprintf(stderr, "The stairs lead to (%d, %d), not a floor of %s\n",
             stairs->dest_x, stairs->dest_y, stairs->level_file);
-    init_player(&game->player, &next);
+    place_player(&game->player, &next, next.start_x, next.start_y,
+                 next.start_facing);
   }
   free_level_textures(&game->sdl);
   free_level(&game->level);

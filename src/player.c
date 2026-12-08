@@ -63,11 +63,13 @@ void          place_player(t_player *player, t_level *level, int x, int y,
 }
 
 /*
-** Puts the player on the level's start cell. The level loader checked that
-** it is a floor inside the level.
+** Starts a game: the player has their starting stats, and stands on the
+** level's start cell. The level loader checked that it is a floor inside
+** the level.
 */
 void          init_player(t_player *player, t_level *level)
 {
+  init_stats(&player->stats);
   place_player(player, level, level->start_x, level->start_y,
                level->start_facing);
 }
@@ -122,7 +124,34 @@ bool          can_occupy(const t_level *level, double x, double y)
 }
 
 /*
-** The player just entered their cell, at the time now: a plate triggers, a
+** Picks up the pickup lying on the player's cell, if they can take it (see
+** pick_up): its sprite goes, from the cell and from the level's props.
+*/
+static void   take_item(t_player *player, t_level *level)
+{
+  t_cell      *cell;
+  t_prop      *prop;
+
+  cell = level_cell(level, player->cell_x, player->cell_y);
+  if (!cell || cell->item == PICKUP_NONE
+      || !pick_up(&player->stats, cell->item, cell->amount))
+    return;
+  cell->item = PICKUP_NONE;
+  cell->sprite = -1;
+  for (int i = 0; i < level->nb_props; i++)
+  {
+    prop = &level->props[i];
+    if ((int)prop->x == player->cell_x && (int)prop->y == player->cell_y)
+    {
+      *prop = level->props[--level->nb_props];
+      return;
+    }
+  }
+}
+
+/*
+** The player just entered their cell, at the time now: a pickup is taken, a
+** plate triggers, a
 ** teleporter sends them to the center of its destination at once, keeping
 ** their angle (the destination does not act), stairs set the level's exit
 ** for the main loop to change level. A plate driving a door the player is
@@ -135,6 +164,7 @@ static bool   enter_cell(t_player *player, t_level *level, Uint64 now)
   const t_cell *cell;
   t_mech      *mech;
 
+  take_item(player, level);
   cell = level_cell(level, player->cell_x, player->cell_y);
   if (!cell || cell->mech < 0)
     return (false);

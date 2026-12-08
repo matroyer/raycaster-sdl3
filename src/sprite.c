@@ -87,7 +87,7 @@ static bool   project_prop(const t_player *player, const t_prop *prop,
   view->height = WIN_Y / view->depth;
   view->width = WIN_X / (2 * fabs(det) * view->depth);
   view->left = WIN_X / 2.0 * (1 + cam / view->depth) - view->width / 2;
-  view->top = WIN_Y / 2.0 - view->height / 2;
+  view->top = VIEW_H / 2.0 - view->height / 2;
   return (true);
 }
 
@@ -120,7 +120,7 @@ static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view,
   column = view->tex->mip[level] + tex_x * tex_h;
   step = tex_h / view->height;
   y_start = SDL_max(0, (int)ceil(view->top - 0.5));
-  y_end = SDL_min(WIN_Y - 1, (int)ceil(view->top + view->height - 0.5) - 1);
+  y_end = SDL_min(VIEW_H - 1, (int)ceil(view->top + view->height - 0.5) - 1);
   tex_pos = (y_start + 0.5 - view->top) * step;
   shade = light_factor(view->depth);
   for (int y = y_start; y <= y_end; y++)
