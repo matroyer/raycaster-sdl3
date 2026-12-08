@@ -18,9 +18,7 @@ static int    load_game(t_game *game, const char *text)
   if (!text && load_level(&game->level, LEVEL_FILE) != 0)
     return (-1);
   init_player(&game->player, &game->level);
-  if (load_textures(&game->sdl, &game->level) != 0
-      || load_sprite_textures(&game->sdl, &game->level) != 0
-      || load_minimap_icons(&game->sdl) != 0)
+  if (load_textures(&game->sdl, &game->level) != 0 || load_sprite_textures(&game->sdl, &game->level) != 0 || load_minimap_icons(&game->sdl) != 0)
     return (-1);
   return (0);
 }
@@ -78,8 +76,7 @@ static void   test_smoke(void)
 ** returns whether the buffers differ; *center tells whether the middle
 ** column differs.
 */
-static bool   props_change_view(const char *text, double door_open,
-                                double forward, bool *center)
+static bool   props_change_view(const char *text, double door_open, double forward, bool *center)
 {
   t_game      game;
   Uint32      *without;
@@ -129,8 +126,7 @@ static bool   props_change_view(const char *text, double door_open,
 */
 static void   test_zbuffer(void)
 {
-  static const char *head =
-    "texture w pics/concrete_wall.png\ntexture f pics/cobblestones.png\n"
+  static const char *head = "texture w pics/concrete_wall.png\ntexture f pics/cobblestones.png\n"
     "floor . f f\nwall 1 w\n"
     "sprite pillar pics/sprites/pillar.png solid\n"
     "sprite barrel pics/sprites/barrel.png solid\n"
@@ -185,8 +181,7 @@ static int    props_max_diff(t_game *game, double back, int *changed)
   for (int i = 0; i < WIN_X * WIN_Y; i++)
     for (int shift = 0; shift < 24; shift += 8)
     {
-      diff = SDL_abs((int)((game->sdl.buffer[i] >> shift) & 0xFF)
-                 - (int)((without[i] >> shift) & 0xFF));
+      diff = SDL_abs((int)((game->sdl.buffer[i] >> shift) & 0xFF) - (int)((without[i] >> shift) & 0xFF));
       max = SDL_max(max, diff);
       *changed += (diff != 0 && shift == 0);
     }
@@ -207,11 +202,7 @@ static void   test_fade(void)
   int         faint;
   int         changed;
 
-  if (load_game(&game, "texture w pics/concrete_wall.png\n"
-                "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n"
-                "sprite plant pics/sprites/plant.png\nprop p . plant\n"
-                "start 4 2 n\nmap\n11111\n1...1\n1...1\n1.p.1\n1...1\n"
-                "11111\n") != 0)
+  if (load_game(&game, "texture w pics/concrete_wall.png\n" "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n" "sprite plant pics/sprites/plant.png\nprop p . plant\n" "start 4 2 n\nmap\n11111\n1...1\n1...1\n1.p.1\n1...1\n" "11111\n") != 0)
     check_failed(__FILE__, __LINE__, "the fade level does not load");
   else
   {
@@ -238,11 +229,7 @@ static void   test_solid_near(void)
   int         near;
   int         changed;
 
-  if (load_game(&game, "texture w pics/concrete_wall.png\n"
-                "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n"
-                "sprite pillar pics/sprites/pillar.png solid\n"
-                "prop P . pillar\nstart 4 2 n\nmap\n11111\n1...1\n1...1\n"
-                "1.P.1\n1...1\n11111\n") != 0)
+  if (load_game(&game, "texture w pics/concrete_wall.png\n" "texture f pics/cobblestones.png\nfloor . f f\nwall 1 w\n" "sprite pillar pics/sprites/pillar.png solid\n" "prop P . pillar\nstart 4 2 n\nmap\n11111\n1...1\n1...1\n" "1.P.1\n1...1\n11111\n") != 0)
     check_failed(__FILE__, __LINE__, "the pillar level does not load");
   else
   {
@@ -295,8 +282,7 @@ static void   test_stairs(void)
   {
     // Walking onto the stairs sets the exit
     stairs = &game.level.mechs[find_stairs(&game.level)];
-    place_player(&game.player, &game.level, stairs->x - 1, stairs->y,
-                 FACING_S);
+    place_player(&game.player, &game.level, stairs->x - 1, stairs->y, FACING_S);
     for (int i = 0; i < 3; i++)
       move_player(&game.player, &game.level, 0.2, 0, 0);
     CHECK_INT(game.level.exit, find_stairs(&game.level));
@@ -365,8 +351,7 @@ static void   test_taken(void)
   if (at >= 0)
   {
     // Entering the treasure's cell from the one before it
-    place_player(&game.player, &game.level, at / game.level.size_y,
-                 at % game.level.size_y, FACING_S);
+    place_player(&game.player, &game.level, at / game.level.size_y, at % game.level.size_y, FACING_S);
     game.player.cell_x--;
     move_player(&game.player, &game.level, 0.01, 0, 0);
     CHECK_INT(game.player.stats.score, 100);

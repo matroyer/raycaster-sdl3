@@ -55,10 +55,7 @@ void          update_doors(t_level *level, Uint64 now)
 */
 static bool   player_in(const t_player *player, int x, int y)
 {
-  return (floor(player->pos_x - PLAYER_RADIUS) <= x
-          && floor(player->pos_x + PLAYER_RADIUS) >= x
-          && floor(player->pos_y - PLAYER_RADIUS) <= y
-          && floor(player->pos_y + PLAYER_RADIUS) >= y);
+  return (floor(player->pos_x - PLAYER_RADIUS) <= x && floor(player->pos_x + PLAYER_RADIUS) >= x && floor(player->pos_y - PLAYER_RADIUS) <= y && floor(player->pos_y + PLAYER_RADIUS) >= y);
 }
 
 /*
@@ -66,8 +63,7 @@ static bool   player_in(const t_player *player, int x, int y)
 ** A door does not close on the player, even partly in it. Returns whether
 ** it toggled.
 */
-bool          toggle_door(t_level *level, t_door *door, const t_player *player,
-                          Uint64 now)
+bool          toggle_door(t_level *level, t_door *door, const t_player *player, Uint64 now)
 {
   update_doors(level, now);
   if (door->target && player_in(player, door->x, door->y))
@@ -172,8 +168,7 @@ static void   open_secret(t_level *level, t_mech *mech)
 ** Whether a target of mech is a door that cannot close now, the player
 ** standing in it, at the time now.
 */
-static bool   target_blocked(t_level *level, const t_mech *mech,
-                             const t_player *player, Uint64 now)
+static bool   target_blocked(t_level *level, const t_mech *mech, const t_player *player, Uint64 now)
 {
   const t_cell *cell;
   t_door      *door;
@@ -197,8 +192,7 @@ static bool   target_blocked(t_level *level, const t_mech *mech,
 ** opens. Nothing happens if a door it drives cannot close on the player,
 ** so the lever and its doors stay in step. Returns whether it triggered.
 */
-bool          trigger_mech(t_level *level, t_mech *mech, const t_player *player,
-                           Uint64 now)
+bool          trigger_mech(t_level *level, t_mech *mech, const t_player *player, Uint64 now)
 {
   t_cell      *cell;
 
@@ -295,8 +289,7 @@ static void   swap_taken(t_game *game, t_level *next)
   }
   for (int i = 0; i < game->nb_taken && next->name; i++)
     if (SDL_strcmp(game->taken[i].level, next->name) == 0)
-      remove_pickup(next, game->taken[i].cell / next->size_y,
-                    game->taken[i].cell % next->size_y);
+      remove_pickup(next, game->taken[i].cell / next->size_y, game->taken[i].cell % next->size_y);
 }
 
 /*
@@ -315,9 +308,7 @@ int           take_stairs(t_game *game)
   stairs = &game->level.mechs[game->level.exit];
   game->level.exit = -1;
   SDL_zero(images);
-  if (load_level(&next, stairs->level_file) != 0
-      || load_textures(&images, &next) != 0
-      || load_sprite_textures(&images, &next) != 0)
+  if (load_level(&next, stairs->level_file) != 0 || load_textures(&images, &next) != 0 || load_sprite_textures(&images, &next) != 0)
   {
     fprintf(stderr, "The stairs to %s are blocked\n", stairs->level_file);
     free_level_textures(&images);
@@ -325,14 +316,11 @@ int           take_stairs(t_game *game)
     return (-1);
   }
   if (cell_walkable(&next, stairs->dest_x, stairs->dest_y))
-    place_player(&game->player, &next, stairs->dest_x, stairs->dest_y,
-                 stairs->dest_facing);
+    place_player(&game->player, &next, stairs->dest_x, stairs->dest_y, stairs->dest_facing);
   else
   {
-    fprintf(stderr, "The stairs lead to (%d, %d), not a floor of %s\n",
-            stairs->dest_x, stairs->dest_y, stairs->level_file);
-    place_player(&game->player, &next, next.start_x, next.start_y,
-                 next.start_facing);
+    fprintf(stderr, "The stairs lead to (%d, %d), not a floor of %s\n", stairs->dest_x, stairs->dest_y, stairs->level_file);
+    place_player(&game->player, &next, next.start_x, next.start_y, next.start_facing);
   }
   swap_taken(game, &next);
   free_level_textures(&game->sdl);

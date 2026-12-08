@@ -47,10 +47,8 @@ static void   build_mipmaps(Uint32 **mip, int w, int h)
         p[1] = src[(2 * y) * sw + 2 * x + 1];
         p[2] = src[(2 * y + 1) * sw + 2 * x];
         p[3] = src[(2 * y + 1) * sw + 2 * x + 1];
-        rb = (p[0] & 0xFF00FF) + (p[1] & 0xFF00FF) + (p[2] & 0xFF00FF)
-          + (p[3] & 0xFF00FF) + 0x020002;
-        g = (p[0] & 0x00FF00) + (p[1] & 0x00FF00) + (p[2] & 0x00FF00)
-          + (p[3] & 0x00FF00) + 0x000200;
+        rb = (p[0] & 0xFF00FF) + (p[1] & 0xFF00FF) + (p[2] & 0xFF00FF) + (p[3] & 0xFF00FF) + 0x020002;
+        g = (p[0] & 0x00FF00) + (p[1] & 0x00FF00) + (p[2] & 0x00FF00) + (p[3] & 0x00FF00) + 0x000200;
         dst[y * (w >> l) + x] = ((rb >> 2) & 0xFF00FF) | ((g >> 2) & 0x00FF00);
       }
   }
@@ -78,8 +76,7 @@ static int    alloc_mipmaps(Uint32 **mip)
 ** Loads a PNG relative to base_path and converts it to format. Returns NULL
 ** after printing why if it cannot be loaded or is not w x h.
 */
-static SDL_Surface *open_png(const char *base_path, const char *file,
-                             SDL_PixelFormat format, int w, int h)
+static SDL_Surface *open_png(const char *base_path, const char *file, SDL_PixelFormat format, int w, int h)
 {
   char        *path;
   SDL_Surface *png;
@@ -117,8 +114,7 @@ static SDL_Surface *open_png(const char *base_path, const char *file,
 ** strips, and tex->flat row-major for floors and ceilings, each with its mip
 ** chain.
 */
-static int    load_texture(const char *base_path, const char *file,
-                           t_texture *tex)
+static int    load_texture(const char *base_path, const char *file, t_texture *tex)
 {
   SDL_Surface *surface;
   const Uint32 *row;
@@ -183,9 +179,7 @@ static void   build_sprite_mipmaps(Uint32 **mip, int w, int h)
         }
         p = (sum[0] + 2) / 4 << 24;
         if (sum[0] > 0)
-          p |= (sum[1] + sum[0] / 2) / sum[0] << 16
-            | (sum[2] + sum[0] / 2) / sum[0] << 8
-            | (sum[3] + sum[0] / 2) / sum[0];
+          p |= (sum[1] + sum[0] / 2) / sum[0] << 16 | (sum[2] + sum[0] / 2) / sum[0] << 8 | (sum[3] + sum[0] / 2) / sum[0];
         mip[l][y * (w >> l) + x] = p;
       }
   }
@@ -196,8 +190,7 @@ static void   build_sprite_mipmaps(Uint32 **mip, int w, int h)
 ** (x, y) at x * TEX_H + y) as sprites are drawn as vertical strips, with
 ** its mip chain.
 */
-static int    load_sprite(const char *base_path, const char *file,
-                          t_sprite_tex *tex)
+static int    load_sprite(const char *base_path, const char *file, t_sprite_tex *tex)
 {
   SDL_Surface *surface;
   const Uint32 *row;
@@ -259,8 +252,7 @@ int           load_textures(t_sdl *sdl, const t_level *level)
 /*
 ** Loads a w x h PNG as row-major ARGB8888 (alpha kept) into dst.
 */
-static int    load_image(const char *base_path, const char *file, int w, int h,
-                         Uint32 *dst)
+static int    load_image(const char *base_path, const char *file, int w, int h, Uint32 *dst)
 {
   SDL_Surface *surface;
   const Uint32 *row;
@@ -311,8 +303,7 @@ int           load_sprite_textures(t_sdl *sdl, const t_level *level)
       fprintf(stderr, "Sprite icon allocation failed\n");
       return (-1);
     }
-    if (load_image(base_path, level->sprite_icons[i], MINIMAP_ICON,
-                    MINIMAP_ICON, tex->icon) != 0)
+    if (load_image(base_path, level->sprite_icons[i], MINIMAP_ICON, MINIMAP_ICON, tex->icon) != 0)
       return (-1);
   }
   return (0);
@@ -334,8 +325,7 @@ int           load_minimap_icons(t_sdl *sdl)
       fprintf(stderr, "Minimap icon %d has no file\n", i);
       return (-1);
     }
-    if (load_image(base_path, g_minimap_files[i], MINIMAP_ICON, MINIMAP_ICON,
-                   sdl->minimap_icons[i]) != 0)
+    if (load_image(base_path, g_minimap_files[i], MINIMAP_ICON, MINIMAP_ICON, sdl->minimap_icons[i]) != 0)
       return (-1);
   }
   sdl->minimap_frame = SDL_malloc((size_t)MINIMAP_SIZE * MINIMAP_SIZE
@@ -345,15 +335,13 @@ int           load_minimap_icons(t_sdl *sdl)
     fprintf(stderr, "Minimap frame allocation failed\n");
     return (-1);
   }
-  return (load_image(base_path, "pics/hud/automap_frame.png", MINIMAP_SIZE,
-                     MINIMAP_SIZE, sdl->minimap_frame));
+  return (load_image(base_path, "pics/hud/automap_frame.png", MINIMAP_SIZE, MINIMAP_SIZE, sdl->minimap_frame));
 }
 
 /*
 ** Loads one HUD image, w x h, into a new buffer.
 */
-static int    load_hud_image(const char *base_path, const char *file, int w,
-                             int h, Uint32 **dst)
+static int    load_hud_image(const char *base_path, const char *file, int w, int h, Uint32 **dst)
 {
   *dst = SDL_malloc((size_t)w * h * sizeof(Uint32));
   if (!*dst)
@@ -373,16 +361,7 @@ int           load_hud_images(t_sdl *sdl)
   const char  *base_path;
 
   base_path = get_base_path();
-  return (load_hud_image(base_path, "pics/hud/status_bar.png", WIN_X, HUD_H,
-                         &sdl->hud_bar)
-          || load_hud_image(base_path, "pics/hud/digits.png",
-                            10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits)
-          || load_hud_image(base_path, "pics/hud/keys.png",
-                            NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE,
-                            &sdl->hud_keys)
-          || load_hud_image(base_path, "pics/hud/pistol.png",
-                            WEAPON_FRAMES * WEAPON_W, WEAPON_H,
-                            &sdl->weapon_img) ? -1 : 0);
+  return (load_hud_image(base_path, "pics/hud/status_bar.png", WIN_X, HUD_H, &sdl->hud_bar) || load_hud_image(base_path, "pics/hud/digits.png", 10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits) || load_hud_image(base_path, "pics/hud/keys.png", NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE, &sdl->hud_keys) || load_hud_image(base_path, "pics/hud/pistol.png", WEAPON_FRAMES * WEAPON_W, WEAPON_H, &sdl->weapon_img) ? -1 : 0);
 }
 
 /*

@@ -115,13 +115,9 @@ _Static_assert(VIEW_H % 2 == 0, "VIEW_H must be even");
 #define WEAPON_FRAMES   4
 #define WEAPON_FRAME_NS 80000000
 
-_Static_assert((WEAPON_FRAMES - 1) * WEAPON_FRAME_NS <= FIRE_NS,
-               "a shot's animation must end before the next shot");
-_Static_assert(WEAPON_W <= WIN_X && WEAPON_H <= VIEW_H,
-               "the weapon does not fit in the view");
-
-_Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_STEP_NS / 1e9 < PLAYER_RADIUS,
-               "a step of MAX_STEP_NS could go through a wall");
+_Static_assert((WEAPON_FRAMES - 1) * WEAPON_FRAME_NS <= FIRE_NS, "a shot's animation must end before the next shot");
+_Static_assert(WEAPON_W <= WIN_X && WEAPON_H <= VIEW_H, "the weapon does not fit in the view");
+_Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_STEP_NS / 1e9 < PLAYER_RADIUS, "a step of MAX_STEP_NS could go through a wall");
 
 // The player carries the light: light_factor (color.c) falls off as
 // 1 / (1 + (d / LIGHT_FALLOFF)^2) with the distance d in cells, down to
@@ -139,8 +135,7 @@ _Static_assert(MOVE_SPEED * SPRINT_MULT * MAX_STEP_NS / 1e9 < PLAYER_RADIUS,
 
 _Static_assert(TEX_W > 0 && (TEX_W & (TEX_W - 1)) == 0, "TEX_W must be a power of 2");
 _Static_assert(TEX_H > 0 && (TEX_H & (TEX_H - 1)) == 0, "TEX_H must be a power of 2");
-_Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >= 1,
-               "MIP_LEVELS is too high for TEX_W x TEX_H");
+_Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >= 1, "MIP_LEVELS is too high for TEX_W x TEX_H");
 
 // FPS counter: refreshed every FPS_REFRESH_NS, drawn FPS_SCALE times the
 // size of SDL's 8x8 debug font, FPS_MARGIN pixels from the top left corner
@@ -178,11 +173,8 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 // FULLMAP_MARGIN pixels from the window edges
 #define FULLMAP_MARGIN    32
 
-_Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X
-               && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y,
-               "the minimap does not fit in the window");
-_Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER,
-               "the player icon does not fit in the minimap");
+_Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y, "the minimap does not fit in the window");
+_Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER, "the player icon does not fit in the minimap");
 
 // Status bar: pics/hud/status_bar.png (WIN_X x HUD_H) is drawn at the
 // bottom of the window, with the numbers over its boxes: digits.png holds
@@ -499,34 +491,28 @@ int       weapon_frame(const t_player *player, Uint64 now);
 double    shot_range(const t_player *player, const t_level *level);
 void      init_stats(t_stats *stats);
 bool      pick_up(t_stats *stats, int item, int amount);
-void      cast_column(const t_level *level, const t_player *player,
-                      t_ray *ray, int x);
+void      cast_column(const t_level *level, const t_player *player, t_ray *ray, int x);
 void      render_scene(t_game *game);
 void      draw_sprites(t_game *game, const double *zbuffer);
 void      draw_minimap(t_game *game);
 void      draw_full_map(t_game *game);
 void      init_player(t_player *player, t_level *level);
-void      place_player(t_player *player, t_level *level, int x, int y,
-                       int facing);
+void      place_player(t_player *player, t_level *level, int x, int y, int facing);
 void      turn_player(t_player *player, double delta);
 bool      cell_walkable(const t_level *level, int x, int y);
 bool      can_occupy(const t_level *level, double x, double y);
-void      move_player(t_player *player, t_level *level, double dx, double dy,
-                      Uint64 now);
-void      update_player(t_player *player, t_level *level, const t_move *move,
-                        Uint64 dt, Uint64 now);
+void      move_player(t_player *player, t_level *level, double dx, double dy, Uint64 now);
+void      update_player(t_player *player, t_level *level, const t_move *move, Uint64 dt, Uint64 now);
 void      player_use(t_player *player, t_level *level, Uint64 now);
 bool      door_passable(const t_door *door);
 void      update_doors(t_level *level, Uint64 now);
-bool      toggle_door(t_level *level, t_door *door, const t_player *player,
-                      Uint64 now);
+bool      toggle_door(t_level *level, t_door *door, const t_player *player, Uint64 now);
 t_cell    *aimed_cell(const t_player *player, const t_level *level);
 t_door    *front_door(const t_player *player, const t_level *level);
 t_mech    *front_lever(const t_player *player, const t_level *level);
 bool      can_use(const t_player *player, const t_level *level);
 void      use_front(t_player *player, t_level *level, Uint64 now);
-bool      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
-                       Uint64 now);
+bool      trigger_mech(t_level *level, t_mech *mech, const t_player *player, Uint64 now);
 int       take_stairs(t_game *game);
 void      remove_pickup(t_level *level, int x, int y);
 void      free_taken(t_game *game);

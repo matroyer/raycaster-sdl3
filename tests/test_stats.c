@@ -20,8 +20,7 @@
 /*
 ** Moves the player n times by (dx, dy).
 */
-static void   walk(t_player *player, t_level *level, int n, double dx,
-                   double dy)
+static void   walk(t_player *player, t_level *level, int n, double dx, double dy)
 {
   for (int i = 0; i < n; i++)
     move_player(player, level, dx, dy, T0);
@@ -177,8 +176,7 @@ static void   test_hud(void)
   // Nothing above the bar, the bar's own pixels in its corner
   CHECK_INT(game.sdl.buffer[(VIEW_H - 1) * WIN_X], 0);
   CHECK_INT(game.sdl.buffer[VIEW_H * WIN_X], game.sdl.hud_bar[0]);
-  CHECK_INT(game.sdl.buffer[(WIN_Y - 1) * WIN_X + WIN_X - 1],
-            game.sdl.hud_bar[HUD_H * WIN_X - 1]);
+  CHECK_INT(game.sdl.buffer[(WIN_Y - 1) * WIN_X + WIN_X - 1], game.sdl.hud_bar[HUD_H * WIN_X - 1]);
   SDL_memcpy(plain, game.sdl.buffer, size);
   game.player.stats.score = 8888;
   draw_hud(&game);

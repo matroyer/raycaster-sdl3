@@ -18,8 +18,7 @@
 /*
 ** Moves the player n times by (dx, dy).
 */
-static void   walk(t_player *player, t_level *level, int n, double dx,
-                   double dy)
+static void   walk(t_player *player, t_level *level, int n, double dx, double dy)
 {
   for (int i = 0; i < n; i++)
     move_player(player, level, dx, dy, T0);
@@ -282,8 +281,7 @@ static void   test_trap(t_player *player)
   t_level     level;
   t_door      *door;
 
-  if (parse_text(&level, "plate + .\nlink 2 1 1 1\nstart 0 1 s\nmap\n"
-                 "1.1\n1D1\n1+1\n1.1\n") != 0)
+  if (parse_text(&level, "plate + .\nlink 2 1 1 1\nstart 0 1 s\nmap\n" "1.1\n1D1\n1+1\n1.1\n") != 0)
   {
     check_failed(__FILE__, __LINE__, "the trap does not parse");
     free_level(&level);
@@ -314,8 +312,7 @@ static void   test_corner(t_player *player)
 {
   t_level     level;
 
-  if (parse_text(&level, "plate + .\nsecret S 1 .\nlink 1 1 0 3\n"
-                 "start 0 0 s\nmap\n...S\n.+..\n....\n") != 0)
+  if (parse_text(&level, "plate + .\nsecret S 1 .\nlink 1 1 0 3\n" "start 0 0 s\nmap\n...S\n.+..\n....\n") != 0)
   {
     check_failed(__FILE__, __LINE__, "the corner level does not parse");
     free_level(&level);

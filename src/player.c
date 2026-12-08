@@ -49,8 +49,7 @@ static void   reveal_around(const t_player *player, t_level *level)
 ** Puts the player at the center of cell (x, y), facing facing, and reveals
 ** around them. The caller checks that the cell is a floor.
 */
-void          place_player(t_player *player, t_level *level, int x, int y,
-                           int facing)
+void          place_player(t_player *player, t_level *level, int x, int y, int facing)
 {
   player->cell_x = x;
   player->cell_y = y;
@@ -70,8 +69,7 @@ void          place_player(t_player *player, t_level *level, int x, int y,
 void          init_player(t_player *player, t_level *level)
 {
   init_stats(&player->stats);
-  place_player(player, level, level->start_x, level->start_y,
-               level->start_facing);
+  place_player(player, level, level->start_x, level->start_y, level->start_facing);
 }
 
 /*
@@ -97,8 +95,7 @@ bool          cell_walkable(const t_level *level, int x, int y)
   cell = level_cell(level, x, y);
   if (cell && cell->type == CELL_DOOR)
     return (door_passable(&level->doors[cell->door]));
-  return (cell && cell->type == CELL_FLOOR
-          && (cell->sprite < 0 || !level->sprite_solid[cell->sprite]));
+  return (cell && cell->type == CELL_FLOOR && (cell->sprite < 0 || !level->sprite_solid[cell->sprite]));
 }
 
 /*
@@ -134,15 +131,13 @@ static void   take_item(t_player *player, t_level *level)
   int         *taken;
 
   cell = level_cell(level, player->cell_x, player->cell_y);
-  if (!cell || cell->item == PICKUP_NONE
-      || !pick_up(&player->stats, cell->item, cell->amount))
+  if (!cell || cell->item == PICKUP_NONE || !pick_up(&player->stats, cell->item, cell->amount))
     return;
   taken = SDL_realloc(level->taken, (level->nb_taken + 1) * sizeof(int));
   if (taken)
   {
     level->taken = taken;
-    level->taken[level->nb_taken++] = player->cell_x * level->size_y
-      + player->cell_y;
+    level->taken[level->nb_taken++] = player->cell_x * level->size_y + player->cell_y;
   }
   remove_pickup(level, player->cell_x, player->cell_y);
 }
@@ -211,8 +206,7 @@ static bool   update_cell(t_player *player, t_level *level, Uint64 now)
 ** a new cell, so a move across a cell's corner does not skip it; a
 ** teleport ends the move. Then a pending plate is retried.
 */
-void          move_player(t_player *player, t_level *level, double dx, double dy,
-                          Uint64 now)
+void          move_player(t_player *player, t_level *level, double dx, double dy, Uint64 now)
 {
   if (can_occupy(level, player->pos_x + dx, player->pos_y))
     player->pos_x += dx;
@@ -222,8 +216,7 @@ void          move_player(t_player *player, t_level *level, double dx, double dy
     player->pos_y += dy;
   if (update_cell(player, level, now))
     return;
-  if (player->pending_plate >= 0
-      && trigger_mech(level, &level->mechs[player->pending_plate], player, now))
+  if (player->pending_plate >= 0 && trigger_mech(level, &level->mechs[player->pending_plate], player, now))
     player->pending_plate = -1;
 }
 
@@ -234,8 +227,7 @@ void          move_player(t_player *player, t_level *level, double dx, double dy
 ** so a slow frame walks as far as several fast ones; only MAX_FRAME_NS of
 ** it count after a stall. Walking stops at stairs.
 */
-void          update_player(t_player *player, t_level *level, const t_move *move,
-                            Uint64 dt, Uint64 now)
+void          update_player(t_player *player, t_level *level, const t_move *move, Uint64 dt, Uint64 now)
 {
   double      speed;
   double      mx;

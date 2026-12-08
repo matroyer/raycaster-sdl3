@@ -98,8 +98,7 @@ static bool   hit_door(const t_player *player, const t_door *door, t_ray *ray)
 ** the view direction. Stops with hit = false when it leaves the level,
 ** which need not have a solid border.
 */
-static void   perform_dda(const t_level *level, const t_player *player,
-                          t_ray *ray)
+static void   perform_dda(const t_level *level, const t_player *player, t_ray *ray)
 {
   const t_cell *cell;
 
@@ -125,8 +124,7 @@ static void   perform_dda(const t_level *level, const t_player *player,
       return;
     }
     ray->face = hit_face(ray);
-    if (cell->type == CELL_DOOR
-        && hit_door(player, &level->doors[cell->door], ray))
+    if (cell->type == CELL_DOOR && hit_door(player, &level->doors[cell->door], ray))
     {
       ray->hit = true;
       return;
@@ -201,8 +199,7 @@ static double wall_footprint_x(const t_player *player, const t_ray *ray)
 ** texel step and the horizontal one between columns, which grows on walls
 ** seen at a grazing angle.
 */
-static void   draw_vert_line(t_sdl *sdl, const t_player *player,
-                             const t_ray *ray, int x)
+static void   draw_vert_line(t_sdl *sdl, const t_player *player, const t_ray *ray, int x)
 {
   const Uint32 *column;
   int         level;
@@ -216,8 +213,7 @@ static void   draw_vert_line(t_sdl *sdl, const t_player *player,
   level = mip_level(wall_footprint_x(player, ray), step);
   tex_h = TEX_H >> level;
   step /= (1 << level);
-  column = sdl->textures[ray->tex].wall[level]
-    + (calc_tex_x(player, ray) >> level) * tex_h;
+  column = sdl->textures[ray->tex].wall[level] + (calc_tex_x(player, ray) >> level) * tex_h;
   tex_pos = (ray->draw_start - VIEW_H / 2 + ray->line_height / 2) * step;
   shade = light_factor(ray->perp_wall_dist);
   for (int y = ray->draw_start; y <= ray->draw_end; y++)
@@ -242,8 +238,7 @@ static void   draw_vert_line(t_sdl *sdl, const t_player *player,
 ** player's): such pixels are hidden by the walls, except where rounding
 ** leaves one at the foot or the top of a wall.
 */
-static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
-                                 const t_player *player)
+static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level, const t_player *player)
 {
   const t_cell *cell;
   const t_cell *last_floor;
@@ -286,14 +281,12 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
     last_floor = level_cell(level, player->cell_x, player->cell_y);
     for (int x = 0; x < WIN_X; x++)
     {
-      cell = (wx < 0 || wy < 0) ? NULL
-        : level_cell(level, (int)(wx >> FIX_SHIFT), (int)(wy >> FIX_SHIFT));
+      cell = (wx < 0 || wy < 0) ? NULL : level_cell(level, (int)(wx >> FIX_SHIFT), (int)(wy >> FIX_SHIFT));
       if (cell && cell->floor_tex >= 0)
         last_floor = cell;
       if (cell)
       {
-        tex_off = (Uint32)(((Uint64)(Uint32)wy * tex_h) >> FIX_SHIFT) * tex_w
-          + (Uint32)(((Uint64)(Uint32)wx * tex_w) >> FIX_SHIFT);
+        tex_off = (Uint32)(((Uint64)(Uint32)wy * tex_h) >> FIX_SHIFT) * tex_w + (Uint32)(((Uint64)(Uint32)wx * tex_w) >> FIX_SHIFT);
         floor_row[x] = shade_pixel(sdl->textures[last_floor->floor_tex].flat[mip][tex_off], shade);
         ceiling_row[x] = shade_pixel(sdl->textures[last_floor->ceiling_tex].flat[mip][tex_off], shade);
       }
@@ -312,8 +305,7 @@ static void   draw_floor_ceiling(t_sdl *sdl, const t_level *level,
 ** Casts the ray of screen column x: where it hits and, if it does, the
 ** span of the column its wall or door covers.
 */
-void          cast_column(const t_level *level, const t_player *player,
-                          t_ray *ray, int x)
+void          cast_column(const t_level *level, const t_player *player, t_ray *ray, int x)
 {
   init_ray(player, ray, x);
   perform_dda(level, player, ray);

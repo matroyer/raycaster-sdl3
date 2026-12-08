@@ -156,8 +156,7 @@ static void   test_draw(void)
   outside = false;
   for (int y = 0; y < WIN_Y; y++)
     for (int x = 0; x < WIN_X; x++)
-      if ((x < x0 || x >= x0 + WEAPON_W || y < y0 || y >= VIEW_H)
-          && rest[y * WIN_X + x] != 0x00123456)
+      if ((x < x0 || x >= x0 + WEAPON_W || y < y0 || y >= VIEW_H) && rest[y * WIN_X + x] != 0x00123456)
         outside = true;
   CHECK(!outside);
   // The weapon draws something at rest, and something else mid-shot

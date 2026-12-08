@@ -63,8 +63,7 @@ static void   sort_props(t_level *level, const t_player *player)
 ** closer than SPRITE_NEAR. A solid sprite does not fade: the player cannot
 ** come closer than PLAYER_RADIUS to its cell.
 */
-static bool   project_prop(const t_player *player, const t_prop *prop,
-                           bool solid, t_sprite_view *view)
+static bool   project_prop(const t_player *player, const t_prop *prop, bool solid, t_sprite_view *view)
 {
   double      sx;
   double      sy;
@@ -81,8 +80,7 @@ static bool   project_prop(const t_player *player, const t_prop *prop,
     return (false);
   view->fade = 256;
   if (!solid && view->depth < SPRITE_FADE)
-    view->fade = (Uint32)(256 * (view->depth - SPRITE_NEAR)
-                          / (SPRITE_FADE - SPRITE_NEAR));
+    view->fade = (Uint32)(256 * (view->depth - SPRITE_NEAR) / (SPRITE_FADE - SPRITE_NEAR));
   cam = (player->dir_y * sx - player->dir_x * sy) / det;
   view->height = WIN_Y / view->depth;
   view->width = WIN_X / (2 * fabs(det) * view->depth);
@@ -97,8 +95,7 @@ static bool   project_prop(const t_player *player, const t_prop *prop,
 ** the others (antialiased edges, small mip levels) blended. A fading
 ** sprite has its alpha scaled by view->fade, so it is always blended.
 */
-static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view,
-                                 int x, int level)
+static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view, int x, int level)
 {
   const Uint32 *column;
   Uint32      texel;
@@ -134,8 +131,7 @@ static void   draw_sprite_column(t_sdl *sdl, const t_sprite_view *view,
     if (alpha == 0xFF)
       sdl->buffer[y * WIN_X + x] = shade_pixel(texel, shade);
     else
-      sdl->buffer[y * WIN_X + x] = blend_pixel(sdl->buffer[y * WIN_X + x],
-        shade_pixel(texel, shade) | alpha << 24);
+      sdl->buffer[y * WIN_X + x] = blend_pixel(sdl->buffer[y * WIN_X + x], shade_pixel(texel, shade) | alpha << 24);
   }
 }
 
@@ -155,9 +151,7 @@ void          draw_sprites(t_game *game, const double *zbuffer)
   sort_props(&game->level, &game->player);
   for (int i = 0; i < game->level.nb_props; i++)
   {
-    if (!project_prop(&game->player, &game->level.props[i],
-                      game->level.sprite_solid[game->level.props[i].sprite],
-                      &view))
+    if (!project_prop(&game->player, &game->level.props[i], game->level.sprite_solid[game->level.props[i].sprite], &view))
       continue;
     view.tex = &game->sdl.sprite_tex[game->level.props[i].sprite];
     x_start = SDL_max(0, (int)ceil(view.left - 0.5));

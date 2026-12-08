@@ -37,10 +37,7 @@ int           init(t_game *game)
   if (load_level(&game->level, LEVEL_FILE) != 0)
     return (-1);
   init_player(&game->player, &game->level);
-  if (load_textures(sdl, &game->level) != 0
-      || load_sprite_textures(sdl, &game->level) != 0
-      || load_minimap_icons(sdl) != 0
-      || load_hud_images(sdl) != 0)
+  if (load_textures(sdl, &game->level) != 0 || load_sprite_textures(sdl, &game->level) != 0 || load_minimap_icons(sdl) != 0 || load_hud_images(sdl) != 0)
     return (-1);
   if (!SDL_SetWindowRelativeMouseMode(sdl->window, true))
     fprintf(stderr,"Mouse capture unavailable (%s)\n",SDL_GetError());
@@ -117,20 +114,15 @@ int           handle_events(t_game *game)
       return (-1);
     if (event.type == SDL_EVENT_MOUSE_MOTION && !game->sdl.map_open)
       turn_player(&game->player, -event.motion.xrel * MOUSE_SENS);
-    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
-        && event.button.button == SDL_BUTTON_LEFT && !game->sdl.map_open)
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT && !game->sdl.map_open)
       fire_weapon(&game->player, SDL_GetTicksNS());
     if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat)
       continue;
     if (event.key.key == SDLK_ESCAPE && !game->sdl.map_open)
       return (-1);
-    if (event.key.key == SDLK_ESCAPE
-        || event.key.key == SDLK_M || event.key.key == SDLK_TAB)
-      set_map_open(&game->sdl,
-                   !game->sdl.map_open && event.key.key != SDLK_ESCAPE);
-    else if ((event.key.key == SDLK_SPACE
-              || event.key.scancode == SDL_SCANCODE_E)
-             && !game->sdl.map_open)
+    if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_M || event.key.key == SDLK_TAB)
+      set_map_open(&game->sdl, !game->sdl.map_open && event.key.key != SDLK_ESCAPE);
+    else if ((event.key.key == SDLK_SPACE || event.key.scancode == SDL_SCANCODE_E) && !game->sdl.map_open)
       player_use(&game->player, &game->level, SDL_GetTicksNS());
   }
   return (0);

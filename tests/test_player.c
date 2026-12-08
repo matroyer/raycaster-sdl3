@@ -21,8 +21,7 @@
 #define SLOW_NS       120000000
 
 _Static_assert(FRAME_NS <= MAX_STEP_NS, "FRAME_NS must be a single step");
-_Static_assert(SLOW_NS > MAX_STEP_NS && SLOW_NS <= MAX_FRAME_NS,
-               "SLOW_NS must take several steps and not be clamped");
+_Static_assert(SLOW_NS > MAX_STEP_NS && SLOW_NS <= MAX_FRAME_NS, "SLOW_NS must take several steps and not be clamped");
 
 /*
 ** Checks that the view looks along angle.
@@ -156,8 +155,7 @@ static void   test_walk(t_level *level, t_player *player)
   check_pos(player, 4.5 - FRAME_DIST * SPRINT_MULT, 3.5);
   move = (t_move){-1, 1, true};
   update_player(player, level, &move, FRAME_NS, 0);
-  check_pos(player, 4.5 - FRAME_DIST * SPRINT_MULT + FRAME_DIST * SPRINT_MULT / sqrt(2),
-            3.5 + FRAME_DIST * SPRINT_MULT / sqrt(2));
+  check_pos(player, 4.5 - FRAME_DIST * SPRINT_MULT + FRAME_DIST * SPRINT_MULT / sqrt(2), 3.5 + FRAME_DIST * SPRINT_MULT / sqrt(2));
   // A slow frame walks as far as several fast ones
   place_player(player, level, 4, 3, FACING_N);
   move = (t_move){1, 0, false};

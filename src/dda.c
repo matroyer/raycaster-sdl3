@@ -18,10 +18,8 @@ void          dda_start(t_dda *dda, const t_player *player)
   dda->step_y = player->dir_y < 0 ? -1 : 1;
   dda->delta_x = player->dir_x == 0 ? INFINITY : fabs(1 / player->dir_x);
   dda->delta_y = player->dir_y == 0 ? INFINITY : fabs(1 / player->dir_y);
-  dda->side_x = (player->dir_x < 0 ? player->pos_x - dda->map_x
-                 : dda->map_x + 1.0 - player->pos_x) * dda->delta_x;
-  dda->side_y = (player->dir_y < 0 ? player->pos_y - dda->map_y
-                 : dda->map_y + 1.0 - player->pos_y) * dda->delta_y;
+  dda->side_x = (player->dir_x < 0 ? player->pos_x - dda->map_x : dda->map_x + 1.0 - player->pos_x) * dda->delta_x;
+  dda->side_y = (player->dir_y < 0 ? player->pos_y - dda->map_y : dda->map_y + 1.0 - player->pos_y) * dda->delta_y;
 }
 
 /*

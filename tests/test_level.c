@@ -33,8 +33,7 @@ static void   test_valid(void)
   CHECK(level.cells == NULL && level.props == NULL);
 
   // Comments, blank lines, tabs, CRLF and trailing empty lines
-  CHECK_INT(parse_text(&level, "# comment\r\n\r\nstart\t0 1\te\r\nmap\r\n"
-                       "1..\r\n\r\n\r\n"), 0);
+  CHECK_INT(parse_text(&level, "# comment\r\n\r\nstart\t0 1\te\r\nmap\r\n" "1..\r\n\r\n\r\n"), 0);
   CHECK_INT(level.size_x, 1);
   CHECK_INT(level.size_y, 3);
   CHECK_INT(level.start_facing, FACING_E);
@@ -42,9 +41,7 @@ static void   test_valid(void)
   free_level(&level);
 
   // Sprite icons, after the optional solid
-  CHECK_INT(parse_text(&level, "sprite a a.png icon i.png\n"
-                       "sprite b b.png solid icon j.png\n"
-                       "start 0 0 s\nmap\n.\n"), 0);
+  CHECK_INT(parse_text(&level, "sprite a a.png icon i.png\n" "sprite b b.png solid icon j.png\n" "start 0 0 s\nmap\n.\n"), 0);
   CHECK(level.sprite_icons[0] == NULL && level.sprite_icons[1] == NULL);
   CHECK(level.sprite_icons[2] && SDL_strcmp(level.sprite_icons[2], "i.png") == 0);
   CHECK(level.sprite_icons[3] && SDL_strcmp(level.sprite_icons[3], "j.png") == 0);
@@ -52,11 +49,7 @@ static void   test_valid(void)
   free_level(&level);
 
   // Pickups, with their default or given amounts, and a door with a key
-  CHECK_INT(parse_text(&level, "item h . plant health\nitem a . plant ammo 5\n"
-                       "item t . plant treasure\nitem g . plant gold_key\n"
-                       "item s . plant silver_key\ndoor K . t gold\n"
-                       "door L . t silver\nstart 0 0 s\nmap\n.hatgs\n"
-                       "1K1L1.\n"), 0);
+  CHECK_INT(parse_text(&level, "item h . plant health\nitem a . plant ammo 5\n" "item t . plant treasure\nitem g . plant gold_key\n" "item s . plant silver_key\ndoor K . t gold\n" "door L . t silver\nstart 0 0 s\nmap\n.hatgs\n" "1K1L1.\n"), 0);
   CHECK_INT(level_cell(&level, 0, 1)->item, PICKUP_HEALTH);
   CHECK_INT(level_cell(&level, 0, 1)->amount, 25);
   CHECK_INT(level_cell(&level, 0, 2)->item, PICKUP_AMMO);
@@ -79,15 +72,13 @@ static void   test_valid(void)
   free_level(&level);
 
   // Per-face walls, and a start on a non solid sprite
-  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nwall 2 t u t u\n"
-                       "start 0 0 w\nmap\np2\n"), 0);
+  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nwall 2 t u t u\n" "start 0 0 w\nmap\np2\n"), 0);
   CHECK_INT(level_cell(&level, 0, 1)->wall_tex[FACE_N], 0);
   CHECK_INT(level_cell(&level, 0, 1)->wall_tex[FACE_E], 1);
   free_level(&level);
 
   // Doors, closed, their way along the axis that is not walled in
-  CHECK_INT(parse_text(&level, "start 0 1 s\nmap\n1.11\n1D11\n1.1D\n"
-                       "...1\n"), 0);
+  CHECK_INT(parse_text(&level, "start 0 1 s\nmap\n1.11\n1D11\n1.1D\n" "...1\n"), 0);
   CHECK_INT(level.nb_doors, 2);
   CHECK_INT(level_cell(&level, 1, 1)->type, CELL_DOOR);
   CHECK_INT(level_cell(&level, 1, 1)->door, 0);
@@ -103,10 +94,7 @@ static void   test_valid(void)
   CHECK(level.doors == NULL && level.nb_doors == 0);
 
   // Mechanisms and their links
-  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nlever L t u\n"
-                       "plate + p\nsecret S 1 .\nteleport T .\n"
-                       "link 1 0 1 1\nlink 0 0 1 2\nlink 0 0 1 1\n"
-                       "link 2 2 0 1\nstart 2 0 n\nmap\n+.1\nLDS\n.1T\n"), 0);
+  CHECK_INT(parse_text(&level, "texture u pics/stones.png\nlever L t u\n" "plate + p\nsecret S 1 .\nteleport T .\n" "link 1 0 1 1\nlink 0 0 1 2\nlink 0 0 1 1\n" "link 2 2 0 1\nstart 2 0 n\nmap\n+.1\nLDS\n.1T\n"), 0);
   CHECK_INT(level.nb_mechs, 4);
   CHECK_INT(level_cell(&level, 0, 0)->mech, 0);
   CHECK_INT(level_cell(&level, 0, 0)->sprite, 1);
@@ -133,8 +121,7 @@ static void   test_valid(void)
   CHECK(level.mechs == NULL && level.nb_mechs == 0);
 
   // Stairs, each with its own copy of the level file name
-  CHECK_INT(parse_text(&level, "stairs > p other.txt 3 4 w\n"
-                       "start 0 0 n\nmap\n.>>\n"), 0);
+  CHECK_INT(parse_text(&level, "stairs > p other.txt 3 4 w\n" "start 0 0 n\nmap\n.>>\n"), 0);
   CHECK_INT(level.exit, -1);
   CHECK_INT(level.nb_mechs, 2);
   CHECK_INT(level.mechs[0].type, MECH_STAIRS);
@@ -142,9 +129,7 @@ static void   test_valid(void)
   CHECK_INT(level.mechs[0].dest_y, 4);
   CHECK_INT(level.mechs[0].dest_facing, FACING_W);
   CHECK_INT(level_cell(&level, 0, 1)->sprite, 1);
-  CHECK(level.mechs[0].level_file && level.mechs[1].level_file
-        && level.mechs[0].level_file != level.mechs[1].level_file
-        && SDL_strcmp(level.mechs[1].level_file, "other.txt") == 0);
+  CHECK(level.mechs[0].level_file && level.mechs[1].level_file && level.mechs[0].level_file != level.mechs[1].level_file && SDL_strcmp(level.mechs[1].level_file, "other.txt") == 0);
   free_level(&level);
 }
 

@@ -9,8 +9,7 @@
 // on the minimap
 #define PLAYER_BOX      ((MINIMAP_ICON * 3 + 3) / 4)
 
-_Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER,
-               "the rotated player icon does not fit in the minimap");
+_Static_assert(PLAYER_BOX <= MINIMAP_SIZE / 2 - MINIMAP_BORDER, "the rotated player icon does not fit in the minimap");
 
 /*
 ** Icon of the mechanism of a cell, or NULL: a lever, a pressure plate, the
@@ -47,8 +46,7 @@ static const Uint32 *cell_icon(t_game *game, int x, int y)
   cell = level_cell(&game->level, x, y);
   if (!cell || !cell->explored)
     return (game->sdl.minimap_icons[MINIMAP_UNEXPLORED]);
-  if (cell->type == CELL_FLOOR && cell->sprite >= 0
-      && game->sdl.sprite_tex[cell->sprite].icon)
+  if (cell->type == CELL_FLOOR && cell->sprite >= 0 && game->sdl.sprite_tex[cell->sprite].icon)
     return (game->sdl.sprite_tex[cell->sprite].icon);
   icon = mech_icon(game, cell);
   if (icon)
@@ -56,9 +54,7 @@ static const Uint32 *cell_icon(t_game *game, int x, int y)
   if (cell->type == CELL_FLOOR)
     return (game->sdl.minimap_icons[MINIMAP_FLOOR]);
   if (cell->type == CELL_DOOR)
-    return (game->sdl.minimap_icons[game->level.doors[cell->door].linked
-            || game->level.doors[cell->door].key
-            ? MINIMAP_DOOR_LOCKED : MINIMAP_DOOR]);
+    return (game->sdl.minimap_icons[game->level.doors[cell->door].linked || game->level.doors[cell->door].key ? MINIMAP_DOOR_LOCKED : MINIMAP_DOOR]);
   return (game->sdl.minimap_icons[MINIMAP_WALL]);
 }
 
@@ -67,8 +63,7 @@ static const Uint32 *cell_icon(t_game *game, int x, int y)
 ** the scene is darkened and the cell's icon is drawn over it, one icon per
 ** cell. Icon rows follow map x and icon columns map y, like the minimap.
 */
-static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y,
-                                 Uint32 behind)
+static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y, Uint32 behind)
 {
   const Uint32 *icon;
   int         cell_x;
@@ -97,9 +92,7 @@ static Uint32 minimap_cell_color(t_game *game, double map_x, double map_y,
 ** Each pixel is mapped back to the icon: u along r, v along -f.
 ** dir stays a unit vector, since set_view takes it from cos and sin.
 */
-static void   draw_player_icon(t_sdl *sdl, const t_player *player,
-                               double center_x, double center_y, int size,
-                               SDL_Rect clip)
+static void   draw_player_icon(t_sdl *sdl, const t_player *player, double center_x, double center_y, int size, SDL_Rect clip)
 {
   const Uint32 *icon;
   Uint32      *pixel;
@@ -120,8 +113,7 @@ static void   draw_player_icon(t_sdl *sdl, const t_player *player,
   for (int py = (int)floor(center_y - box); py < (int)ceil(center_y + box); py++)
     for (int px = (int)floor(center_x - box); px < (int)ceil(center_x + box); px++)
     {
-      if (px < clip.x || px >= clip.x + clip.w
-          || py < clip.y || py >= clip.y + clip.h)
+      if (px < clip.x || px >= clip.x + clip.w || py < clip.y || py >= clip.y + clip.h)
         continue;
       o_x = (px + 0.5 - center_x) * scale;
       o_y = (py + 0.5 - center_y) * scale;
@@ -179,11 +171,7 @@ void          draw_minimap(t_game *game)
       *pixel = minimap_cell_color(game, map_x, map_y, *pixel);
     }
   }
-  draw_player_icon(sdl, &game->player, left + MINIMAP_SIZE / 2,
-                   top + MINIMAP_SIZE / 2, MINIMAP_ICON,
-                   (SDL_Rect){left + MINIMAP_BORDER, top + MINIMAP_BORDER,
-                              MINIMAP_SIZE - 2 * MINIMAP_BORDER,
-                              MINIMAP_SIZE - 2 * MINIMAP_BORDER});
+  draw_player_icon(sdl, &game->player, left + MINIMAP_SIZE / 2, top + MINIMAP_SIZE / 2, MINIMAP_ICON, (SDL_Rect){left + MINIMAP_BORDER, top + MINIMAP_BORDER, MINIMAP_SIZE - 2 * MINIMAP_BORDER, MINIMAP_SIZE - 2 * MINIMAP_BORDER});
   draw_minimap_frame(sdl, left, top);
 }
 
@@ -206,8 +194,7 @@ void          draw_full_map(t_game *game)
   int         v;
 
   level = &game->level;
-  cell = SDL_min((WIN_X - 2 * FULLMAP_MARGIN) / level->size_y,
-                 (WIN_Y - 2 * FULLMAP_MARGIN) / level->size_x);
+  cell = SDL_min((WIN_X - 2 * FULLMAP_MARGIN) / level->size_y, (WIN_Y - 2 * FULLMAP_MARGIN) / level->size_x);
   if (cell >= MINIMAP_ICON)
     cell -= cell % MINIMAP_ICON;
   if (cell < 1)
@@ -227,8 +214,5 @@ void          draw_full_map(t_game *game)
       row[i] = blend_pixel(row[i], icon[v * MINIMAP_ICON + u]);
     }
   }
-  draw_player_icon(&game->sdl, &game->player,
-                   left + game->player.pos_y * cell,
-                   top + game->player.pos_x * cell, cell,
-                   (SDL_Rect){0, 0, WIN_X, WIN_Y});
+  draw_player_icon(&game->sdl, &game->player, left + game->player.pos_y * cell, top + game->player.pos_x * cell, cell, (SDL_Rect){0, 0, WIN_X, WIN_Y});
 }

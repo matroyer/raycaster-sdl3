@@ -63,8 +63,7 @@ int           main(void)
   {
     failures = g_failures;
     suites[i].run();
-    printf("%-10s %s\n", suites[i].name,
-           g_failures == failures ? "ok" : "FAILED");
+    printf("%-10s %s\n", suites[i].name, g_failures == failures ? "ok" : "FAILED");
   }
   printf("%d checks, %d failed\n", g_checks, g_failures);
   SDL_Quit();

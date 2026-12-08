@@ -22,8 +22,7 @@ bool          fire_weapon(t_player *player, Uint64 now)
 {
   if (player->stats.ammo <= 0)
     return (false);
-  if (player->weapon.shot && now >= player->weapon.shot_time
-      && now - player->weapon.shot_time < FIRE_NS)
+  if (player->weapon.shot && now >= player->weapon.shot_time && now - player->weapon.shot_time < FIRE_NS)
     return (false);
   player->stats.ammo--;
   player->weapon.shot = true;
@@ -64,10 +63,7 @@ double        shot_range(const t_player *player, const t_level *level)
   {
     dist = dda_next(&dda);
     cell = level_cell(level, dda.map_x, dda.map_y);
-    if (!cell || cell->type == CELL_WALL
-        || (cell->type == CELL_DOOR && !door_passable(&level->doors[cell->door]))
-        || (cell->type == CELL_FLOOR && cell->sprite >= 0
-            && level->sprite_solid[cell->sprite]))
+    if (!cell || cell->type == CELL_WALL || (cell->type == CELL_DOOR && !door_passable(&level->doors[cell->door])) || (cell->type == CELL_FLOOR && cell->sprite >= 0 && level->sprite_solid[cell->sprite]))
       return (dist);
   }
 }

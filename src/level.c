@@ -141,8 +141,7 @@ static int    parse_texture(t_parser *p, char **words, int nb_words)
   p->texture_names[level->nb_textures] = SDL_strdup(words[1]);
   level->texture_files[level->nb_textures] = SDL_strdup(words[2]);
   level->nb_textures++;
-  if (!p->texture_names[level->nb_textures - 1]
-      || !level->texture_files[level->nb_textures - 1])
+  if (!p->texture_names[level->nb_textures - 1] || !level->texture_files[level->nb_textures - 1])
     return (parse_error(p, "out of memory"));
   return (0);
 }
@@ -157,8 +156,7 @@ static int    tile_char(t_parser *p, const char *word)
 
   c = (unsigned char)word[0];
   if (word[1] != '\0' || c <= ' ' || c >= NB_TILE_CHARS - 1)
-    return (parse_error(p, "a tile must be one printable character, not '%s'",
-                        word));
+    return (parse_error(p, "a tile must be one printable character, not '%s'", word));
   if (p->defined[c])
     return (parse_error(p, "tile '%c' is already defined", c));
   return (c);
@@ -198,8 +196,7 @@ static int    parse_wall(t_parser *p, char **words, int nb_words)
   int         c;
 
   if (nb_words != 3 && nb_words != 2 + NB_FACES)
-    return (parse_error(p, "usage: wall <char> <texture> "
-                        "or wall <char> <n> <e> <s> <w>"));
+    return (parse_error(p, "usage: wall <char> <texture> " "or wall <char> <n> <e> <s> <w>"));
   c = tile_char(p, words[1]);
   if (c < 0)
     return (-1);
@@ -231,8 +228,7 @@ static int    parse_sprite(t_parser *p, char **words, int nb_words)
 
   level = p->level;
   solid = (nb_words > 3 && SDL_strcmp(words[3], "solid") == 0);
-  if (nb_words != 3 + solid
-      && (nb_words != 5 + solid || SDL_strcmp(words[3 + solid], "icon") != 0))
+  if (nb_words != 3 + solid && (nb_words != 5 + solid || SDL_strcmp(words[3 + solid], "icon") != 0))
     return (parse_error(p, "usage: sprite <name> <png> [solid] [icon <png>]"));
   for (i = 0; i < level->nb_sprites; i++)
     if (SDL_strcmp(p->sprite_names[i], words[1]) == 0)
@@ -266,8 +262,7 @@ static int    base_tile(t_parser *p, const char *word, int type)
   if (word[1] != '\0' || base >= NB_TILE_CHARS || !p->defined[base])
     return (parse_error(p, "unknown tile '%s'", word));
   if (p->tiles[base].type != type)
-    return (parse_error(p, "tile '%c' is not a %s", base,
-                        type == CELL_FLOOR ? "floor" : "wall"));
+    return (parse_error(p, "tile '%c' is not a %s", base, type == CELL_FLOOR ? "floor" : "wall"));
   if (p->is_mech[base])
     return (parse_error(p, "tile '%c' is a mechanism", base));
   if (p->tiles[base].item != PICKUP_NONE)
@@ -380,8 +375,7 @@ static int    parse_item(t_parser *p, char **words, int nb_words)
   if (nb_words == 6)
     amount = parse_count(words[5]);
   if (amount <= 0 && nb_words == 6)
-    return (parse_error(p, "the amount must be a positive number, not '%s'",
-                        words[5]));
+    return (parse_error(p, "the amount must be a positive number, not '%s'", words[5]));
   cell.item = g_pickups[k].kind;
   cell.amount = amount;
   p->tiles[c] = cell;
@@ -477,8 +471,7 @@ static int    parse_lever(t_parser *p, char **words, int nb_words)
 /*
 ** A plate or a teleporter: a floor tile, without a solid sprite.
 */
-static int    parse_floor_mech(t_parser *p, char **words, int nb_words,
-                               int type)
+static int    parse_floor_mech(t_parser *p, char **words, int nb_words, int type)
 {
   int         c;
   int         base;
@@ -491,8 +484,7 @@ static int    parse_floor_mech(t_parser *p, char **words, int nb_words,
   base = floor_tile(p, words[2]);
   if (base < 0)
     return (-1);
-  if (p->tiles[base].sprite >= 0
-      && p->level->sprite_solid[p->tiles[base].sprite])
+  if (p->tiles[base].sprite >= 0 && p->level->sprite_solid[p->tiles[base].sprite])
     return (parse_error(p, "a %s cannot hold a solid sprite", words[0]));
   return (define_mech(p, c, &p->tiles[base], type));
 }
@@ -565,8 +557,7 @@ static int    parse_stairs(t_parser *p, char **words, int nb_words)
   int         c;
 
   if (nb_words != 7)
-    return (parse_error(p, "usage: stairs <char> <tile> <level> <x> <y> "
-                        "<n|e|s|w>"));
+    return (parse_error(p, "usage: stairs <char> <tile> <level> <x> <y> " "<n|e|s|w>"));
   if (parse_floor_mech(p, words, 3, MECH_STAIRS) != 0)
     return (-1);
   c = (unsigned char)words[1][0];
@@ -575,8 +566,7 @@ static int    parse_stairs(t_parser *p, char **words, int nb_words)
   mech->dest_y = parse_count(words[5]);
   mech->dest_facing = parse_facing(words[6]);
   if (mech->dest_x < 0 || mech->dest_y < 0 || mech->dest_facing < 0)
-    return (parse_error(p, "the stairs lead to two numbers from 0 and a "
-                        "facing, n, e, s or w"));
+    return (parse_error(p, "the stairs lead to two numbers from 0 and a " "facing, n, e, s or w"));
   mech->level_file = SDL_strdup(words[3]);
   if (!mech->level_file)
     return (parse_error(p, "out of memory"));
@@ -629,8 +619,7 @@ static int    parse_grid(t_parser *p, char **rows, int nb_rows, int first_line)
   {
     p->line = first_line + x;
     if ((int)SDL_strlen(rows[x]) != level->size_y)
-      return (parse_error(p, "map rows must all be %d characters long",
-                          level->size_y));
+      return (parse_error(p, "map rows must all be %d characters long", level->size_y));
     for (int y = 0; y < level->size_y; y++)
     {
       c = (unsigned char)rows[x][y];
@@ -799,8 +788,7 @@ static int    make_door(t_parser *p, int x, int y)
   walls_y = is_wall(level, x, y - 1) && is_wall(level, x, y + 1);
   walls_x = is_wall(level, x - 1, y) && is_wall(level, x + 1, y);
   if (walls_x == walls_y)
-    return (parse_error(p, "the door at (%d, %d) must stand between two "
-                        "walls on opposite sides, and only two", x, y));
+    return (parse_error(p, "the door at (%d, %d) must stand between two " "walls on opposite sides, and only two", x, y));
   cell = level_cell(level, x, y);
   door = &level->doors[level->nb_doors];
   SDL_zerop(door);
@@ -834,8 +822,7 @@ static int    collect_doors(t_parser *p)
     return (parse_error(p, "out of memory"));
   for (int x = 0; x < level->size_x; x++)
     for (int y = 0; y < level->size_y; y++)
-      if (level_cell(level, x, y)->type == CELL_DOOR
-          && make_door(p, x, y) != 0)
+      if (level_cell(level, x, y)->type == CELL_DOOR && make_door(p, x, y) != 0)
         return (-1);
   return (0);
 }
@@ -898,8 +885,7 @@ static int    add_target(t_parser *p, t_mech *mech, const t_link *link)
   if (to->type == CELL_DOOR)
     level->doors[to->door].linked = true;
   else if (to->mech < 0 || level->mechs[to->mech].type != MECH_SECRET)
-    return (parse_error(p, "a lever or a plate can only open doors and "
-                        "secret walls, not (%d, %d)", link->to_x, link->to_y));
+    return (parse_error(p, "a lever or a plate can only open doors and " "secret walls, not (%d, %d)", link->to_x, link->to_y));
   if (mech->nb_targets == MAX_LINKS)
     return (parse_error(p, "more than %d targets", MAX_LINKS));
   mech->targets[mech->nb_targets++] = link->to_x * level->size_y + link->to_y;
@@ -918,12 +904,9 @@ static int    set_destination(t_parser *p, t_mech *mech, const t_link *link)
   level = p->level;
   to = level_cell(level, link->to_x, link->to_y);
   if (mech->nb_targets > 0)
-    return (parse_error(p, "the teleporter at (%d, %d) already has a "
-                        "destination", mech->x, mech->y));
-  if (to->type != CELL_FLOOR
-      || (to->sprite >= 0 && level->sprite_solid[to->sprite]))
-    return (parse_error(p, "a teleporter must lead to a floor, not to "
-                        "(%d, %d)", link->to_x, link->to_y));
+    return (parse_error(p, "the teleporter at (%d, %d) already has a " "destination", mech->x, mech->y));
+  if (to->type != CELL_FLOOR || (to->sprite >= 0 && level->sprite_solid[to->sprite]))
+    return (parse_error(p, "a teleporter must lead to a floor, not to " "(%d, %d)", link->to_x, link->to_y));
   mech->dest_x = link->to_x;
   mech->dest_y = link->to_y;
   mech->nb_targets = 1;
@@ -956,8 +939,7 @@ static int    resolve_links(t_parser *p)
     else if (mech && mech->type == MECH_TELEPORT)
       ret = set_destination(p, mech, link);
     else
-      ret = parse_error(p, "(%d, %d) is not a lever, a plate or a "
-                        "teleporter", link->from_x, link->from_y);
+      ret = parse_error(p, "(%d, %d) is not a lever, a plate or a " "teleporter", link->from_x, link->from_y);
     if (ret != 0)
       return (-1);
   }
@@ -966,8 +948,7 @@ static int    resolve_links(t_parser *p)
     mech = &level->mechs[i];
     p->line = p->map_line + mech->x;
     if (mech->type == MECH_TELEPORT && mech->nb_targets == 0)
-      return (parse_error(p, "the teleporter at (%d, %d) has no destination",
-                          mech->x, mech->y));
+      return (parse_error(p, "the teleporter at (%d, %d) has no destination", mech->x, mech->y));
   }
   return (0);
 }
@@ -986,11 +967,9 @@ static int    check_start(t_parser *p)
     return (parse_error(p, "no start cell"));
   start = level_cell(level, level->start_x, level->start_y);
   if (!start || start->type != CELL_FLOOR)
-    return (parse_error(p, "the start cell (%d, %d) is not a floor of the "
-                        "map", level->start_x, level->start_y));
+    return (parse_error(p, "the start cell (%d, %d) is not a floor of the " "map", level->start_x, level->start_y));
   if (start->sprite >= 0 && level->sprite_solid[start->sprite])
-    return (parse_error(p, "the start cell (%d, %d) is blocked by a sprite",
-                        level->start_x, level->start_y));
+    return (parse_error(p, "the start cell (%d, %d) is blocked by a sprite", level->start_x, level->start_y));
   return (0);
 }
 
@@ -1007,9 +986,7 @@ static int    parse_lines(t_parser *p, char **lines, int nb_lines)
       continue;
     if (SDL_strcmp(words[0], "map") == 0 && nb_words == 1)
     {
-      if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0
-          || check_start(p) != 0 || collect_doors(p) != 0
-          || collect_mechs(p) != 0 || resolve_links(p) != 0)
+      if (parse_grid(p, lines + i + 1, nb_lines - i - 1, i + 2) != 0 || check_start(p) != 0 || collect_doors(p) != 0 || collect_mechs(p) != 0 || resolve_links(p) != 0)
         return (-1);
       return (collect_props(p));
     }
