@@ -16,8 +16,8 @@ Quick implementation of [Lode's Raycaster Tutorial](https://lodev.org/cgtutor/ra
 
 The player moves freely, first person shooter style, and turns with the mouse, which the game captures. This Raycaster uses the following inputs:
 
-- `W` / `Up` Move forward
-- `S` / `Down` Move backward
+- `W` Move forward
+- `S` Move backward
 - `A` / `D` Strafe left / right
 - Mouse Turn
 - `Space` / `E` Use what the player looks at: open or close a door, pull a lever
