@@ -30,6 +30,10 @@ int           init(t_game *game)
     fprintf(stderr,"Screen texture creation failed (%s)\n",SDL_GetError());
     return (-1);
   }
+  // Crisp pixels when the window is scaled (full screen), without the uneven
+  // widths of plain nearest sampling at non integer scales
+  if (!SDL_SetTextureScaleMode(sdl->screen, SDL_SCALEMODE_PIXELART))
+    fprintf(stderr,"Pixel art scaling unavailable (%s)\n",SDL_GetError());
   sdl->buffer = SDL_calloc(WIN_X * WIN_Y, sizeof(Uint32));
   if (!sdl->buffer)
   {
@@ -138,14 +142,13 @@ int           handle_events(t_game *game)
 
 void          raycaster(t_game *game)
 {
-  bool        done;
   t_move      move;
   Uint64      last;
   Uint64      now;
 
-  done = false;
   last = SDL_GetTicksNS();
-  while (!done)
+  // The events first in each frame, so it shows what they did
+  while (handle_events(game) == 0)
   {
     now = SDL_GetTicksNS();
     SDL_zero(move);
@@ -157,7 +160,7 @@ void          raycaster(t_game *game)
     last = now;
     if (game->level.exit >= 0)
       take_stairs(game);
-    update_doors(&game->level, SDL_GetTicksNS());
+    update_doors(&game->level, now);
     render_scene(game);
     if (game->sdl.map_open)
       draw_full_map(game);
@@ -169,8 +172,6 @@ void          raycaster(t_game *game)
       draw_hud(game, now);
     }
     render_frame(&game->sdl);
-    if (handle_events(game) != 0)
-      done = true;
   }
 }
 
