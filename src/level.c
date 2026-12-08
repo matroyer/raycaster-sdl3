@@ -1035,6 +1035,7 @@ int           parse_level(t_level *level, const char *name, const char *text)
   SDL_zero(p);
   SDL_zerop(level);
   level->exit = -1;
+  level->name = SDL_strdup(name);
   p.level = level;
   p.name = name;
   copy = SDL_strdup(text);
@@ -1085,6 +1086,11 @@ int           load_level(t_level *level, const char *file)
 
 void          free_level(t_level *level)
 {
+  SDL_free(level->name);
+  level->name = NULL;
+  SDL_free(level->taken);
+  level->taken = NULL;
+  level->nb_taken = 0;
   SDL_free(level->cells);
   level->cells = NULL;
   for (int i = 0; i < level->nb_textures; i++)

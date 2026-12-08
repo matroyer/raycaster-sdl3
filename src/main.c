@@ -53,6 +53,7 @@ void          cleanup(t_game *game)
 
   sdl = &game->sdl;
   free_level(&game->level);
+  free_taken(game);
   free_textures(sdl);
   SDL_free(sdl->buffer);
   if (sdl->screen)

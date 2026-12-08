@@ -317,16 +317,21 @@ typedef struct      s_prop
   double          dist;
 } t_prop;
 
-// The level: size_x rows (map x, lines of the level file) by size_y columns
+// The level: its name (the file it was parsed from, which identifies it
+// across loads), size_x rows (map x, lines of the level file) by size_y columns
 // (map y), cell (x, y) at cells[x * size_y + y], the PNG of each texture and
 // of each sprite image (whether it blocks the way, and the PNG of its
 // minimap icon or NULL), the sprites placed in the grid (props, one per
 // cell whose sprite is not -1), the doors (one per door cell) and the
 // mechanisms (one per cell whose mech is not -1). exit is the stairs the
 // player just arrived on (an index in mechs), or -1: the main loop then
-// changes level (see take_stairs).
+// changes level (see take_stairs). taken lists the cells (x * size_y + y)
+// whose pickup the player took since the level was loaded.
 typedef struct      s_level
 {
+  char            *name;
+  int             *taken;
+  int             nb_taken;
   int             size_x;
   int             size_y;
   t_cell          *cells;
@@ -414,11 +419,21 @@ typedef struct      s_ray
   double          perp_wall_dist;
 } t_ray;
 
+// A pickup taken in a level the player left: levels are reloaded from their
+// file when the player comes back, which then drops the pickups listed here
+typedef struct      s_taken
+{
+  char            *level;
+  int             cell;
+} t_taken;
+
 typedef struct      s_game
 {
   t_sdl           sdl;
   t_level         level;
   t_player        player;
+  t_taken         *taken;
+  int             nb_taken;
 } t_game;
 
 // Proto
@@ -468,6 +483,8 @@ void      use_front(t_player *player, t_level *level, Uint64 now);
 bool      trigger_mech(t_level *level, t_mech *mech, const t_player *player,
                        Uint64 now);
 int       take_stairs(t_game *game);
+void      remove_pickup(t_level *level, int x, int y);
+void      free_taken(t_game *game);
 
 /*
 ** Cell (x, y) of the level, or NULL outside it.

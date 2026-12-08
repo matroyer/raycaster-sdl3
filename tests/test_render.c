@@ -27,6 +27,7 @@ static int    load_game(t_game *game, const char *text)
 
 static void   free_game(t_game *game)
 {
+  free_taken(game);
   free_textures(&game->sdl);
   free_level(&game->level);
   SDL_free(game->sdl.buffer);
@@ -338,6 +339,56 @@ static void   test_stairs(void)
   free_game(&game);
 }
 
+/*
+** A pickup taken stays taken when the player leaves the level and comes
+** back, which reloads it from its file; the others are still there, and
+** only a pickup that is taken counts.
+*/
+static void   test_taken(void)
+{
+  t_game      game;
+  int         props;
+  int         at;
+
+  if (load_game(&game, NULL) != 0)
+  {
+    check_failed(__FILE__, __LINE__, "the level does not load");
+    free_game(&game);
+    return;
+  }
+  props = game.level.nb_props;
+  at = -1;
+  for (int i = 0; i < game.level.size_x * game.level.size_y; i++)
+    if (game.level.cells[i].item == PICKUP_TREASURE)
+      at = i;
+  CHECK(at >= 0);
+  if (at >= 0)
+  {
+    // Entering the treasure's cell from the one before it
+    place_player(&game.player, &game.level, at / game.level.size_y,
+                 at % game.level.size_y, FACING_S);
+    game.player.cell_x--;
+    move_player(&game.player, &game.level, 0.01, 0, 0);
+    CHECK_INT(game.player.stats.score, 100);
+    CHECK_INT(game.level.nb_props, props - 1);
+    // Down the stairs and back up
+    game.level.exit = find_stairs(&game.level);
+    CHECK_INT(take_stairs(&game), 0);
+    game.level.exit = find_stairs(&game.level);
+    CHECK_INT(take_stairs(&game), 0);
+    CHECK_INT(game.level.nb_props, props - 1);
+    CHECK_INT(game.level.cells[at].item, PICKUP_NONE);
+    CHECK_INT(game.level.cells[at].sprite, -1);
+    CHECK_INT(game.player.stats.score, 100);
+    // Another pickup of the level is still there
+    for (int i = 0; i < game.level.size_x * game.level.size_y; i++)
+      if (i != at && game.level.cells[i].item != PICKUP_NONE)
+        at = -2;
+    CHECK_INT(at, -2);
+  }
+  free_game(&game);
+}
+
 void          test_render(void)
 {
   test_smoke();
@@ -345,4 +396,5 @@ void          test_render(void)
   test_fade();
   test_solid_near();
   test_stairs();
+  test_taken();
 }

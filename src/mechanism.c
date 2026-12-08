@@ -265,6 +265,67 @@ void          use_front(t_player *player, t_level *level, Uint64 now)
 }
 
 /*
+** Removes the pickup of cell (x, y): its item and sprite go from the cell,
+** and its prop from the level (the last prop takes its place; draw_sprites
+** sorts them again every frame).
+*/
+void          remove_pickup(t_level *level, int x, int y)
+{
+  t_cell      *cell;
+
+  cell = level_cell(level, x, y);
+  if (!cell || cell->item == PICKUP_NONE)
+    return;
+  cell->item = PICKUP_NONE;
+  cell->sprite = -1;
+  for (int i = 0; i < level->nb_props; i++)
+    if ((int)level->props[i].x == x && (int)level->props[i].y == y)
+    {
+      level->props[i] = level->props[--level->nb_props];
+      return;
+    }
+}
+
+/*
+** Frees the pickups remembered as taken in the levels left.
+*/
+void          free_taken(t_game *game)
+{
+  for (int i = 0; i < game->nb_taken; i++)
+    SDL_free(game->taken[i].level);
+  SDL_free(game->taken);
+  game->taken = NULL;
+  game->nb_taken = 0;
+}
+
+/*
+** Remembers the pickups taken in the level the player is leaving (see
+** t_taken), and drops from the level they arrive in those they took
+** before. A pickup that cannot be remembered, for lack of memory, comes
+** back.
+*/
+static void   swap_taken(t_game *game, t_level *next)
+{
+  t_taken     *taken;
+
+  for (int i = 0; i < game->level.nb_taken; i++)
+  {
+    taken = SDL_realloc(game->taken, (game->nb_taken + 1) * sizeof(t_taken));
+    if (!taken)
+      break;
+    game->taken = taken;
+    game->taken[game->nb_taken].level = SDL_strdup(game->level.name);
+    game->taken[game->nb_taken].cell = game->level.taken[i];
+    if (game->taken[game->nb_taken].level)
+      game->nb_taken++;
+  }
+  for (int i = 0; i < game->nb_taken && next->name; i++)
+    if (SDL_strcmp(game->taken[i].level, next->name) == 0)
+      remove_pickup(next, game->taken[i].cell / next->size_y,
+                    game->taken[i].cell % next->size_y);
+}
+
+/*
 ** Takes the stairs of the level's exit: loads their level and its images,
 ** then replaces the current ones and puts the player on the stairs'
 ** destination, or on the level's start if that is not a floor. When the
@@ -299,6 +360,7 @@ int           take_stairs(t_game *game)
     place_player(&game->player, &next, next.start_x, next.start_y,
                  next.start_facing);
   }
+  swap_taken(game, &next);
   free_level_textures(&game->sdl);
   free_level(&game->level);
   game->level = next;

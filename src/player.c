@@ -125,28 +125,26 @@ bool          can_occupy(const t_level *level, double x, double y)
 
 /*
 ** Picks up the pickup lying on the player's cell, if they can take it (see
-** pick_up): its sprite goes, from the cell and from the level's props.
+** pick_up): its sprite goes, and the cell is remembered in the level's
+** taken, so it stays gone if the player leaves the level and comes back.
 */
 static void   take_item(t_player *player, t_level *level)
 {
-  t_cell      *cell;
-  t_prop      *prop;
+  const t_cell *cell;
+  int         *taken;
 
   cell = level_cell(level, player->cell_x, player->cell_y);
   if (!cell || cell->item == PICKUP_NONE
       || !pick_up(&player->stats, cell->item, cell->amount))
     return;
-  cell->item = PICKUP_NONE;
-  cell->sprite = -1;
-  for (int i = 0; i < level->nb_props; i++)
+  taken = SDL_realloc(level->taken, (level->nb_taken + 1) * sizeof(int));
+  if (taken)
   {
-    prop = &level->props[i];
-    if ((int)prop->x == player->cell_x && (int)prop->y == player->cell_y)
-    {
-      *prop = level->props[--level->nb_props];
-      return;
-    }
+    level->taken = taken;
+    level->taken[level->nb_taken++] = player->cell_x * level->size_y
+      + player->cell_y;
   }
+  remove_pickup(level, player->cell_x, player->cell_y);
 }
 
 /*
