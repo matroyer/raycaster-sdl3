@@ -208,7 +208,7 @@ static void   test_fade(void)
   {
     full = props_max_diff(&game, SPRITE_FADE - 1 + 0.01, &changed);
     CHECK(changed > 0);
-    faint = props_max_diff(&game, SPRITE_NEAR - 1 + 0.02, &changed);
+    faint = props_max_diff(&game, SPRITE_NEAR - 1 + 0.06, &changed);
     CHECK(changed > 0);
     CHECK(faint * 8 < full);
     props_max_diff(&game, SPRITE_NEAR - 1 - 0.01, &changed);
@@ -235,7 +235,7 @@ static void   test_solid_near(void)
   {
     full = props_max_diff(&game, SPRITE_FADE - 1 + 0.01, &changed);
     CHECK(changed > 0);
-    near = props_max_diff(&game, SPRITE_NEAR - 1 + 0.02, &changed);
+    near = props_max_diff(&game, SPRITE_NEAR - 1 + 0.06, &changed);
     CHECK(changed > 0);
     CHECK(near * 2 >= full);
     props_max_diff(&game, SPRITE_NEAR - 1 - 0.05, &changed);

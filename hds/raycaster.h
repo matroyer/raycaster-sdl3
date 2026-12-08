@@ -15,7 +15,7 @@
 // WIN_Y tall, then cropped to VIEW_H, so the bar does not squash it.
 #define WIN_X           1280
 #define WIN_Y           720
-#define HUD_H           100
+#define HUD_H           160
 #define VIEW_H          (WIN_Y - HUD_H)
 
 _Static_assert(VIEW_H % 2 == 0, "VIEW_H must be even");
@@ -151,7 +151,7 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 // MINIMAP_CELL pixels per cell: equal sizes keep the icons crisp.
 // Empty cells show the scene darkened to MINIMAP_DIM / SHADE_ONE under them.
 #define MINIMAP_SIZE      256
-#define MINIMAP_MARGIN    8
+#define MINIMAP_MARGIN    24
 #define MINIMAP_ICON      16
 #define MINIMAP_CELL      MINIMAP_ICON
 #define MINIMAP_BORDER    13
@@ -176,24 +176,66 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 _Static_assert(MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_X && MINIMAP_SIZE + 2 * MINIMAP_MARGIN <= WIN_Y, "the minimap does not fit in the window");
 _Static_assert(MINIMAP_ICON < MINIMAP_SIZE / 2 - MINIMAP_BORDER, "the player icon does not fit in the minimap");
 
-// Status bar: assets/hud/status_bar.png (WIN_X x HUD_H) is drawn at the
-// bottom of the window, with the numbers over its boxes: digits.png holds
-// the digits 0 to 9, HUD_DIGIT_W x HUD_DIGIT_H each, side by side, and
-// keys.png a HUD_KEY_SIZE square icon per key (gold, then silver). The
-// HUD_*_X are the centers of the boxes, HUD_NUM_Y the top of the digits and
-// of the key icons in the bar, and the two key slots are HUD_KEY_STEP
-// apart: change them together with the image.
-#define HUD_DIGIT_W     24
-#define HUD_DIGIT_H     32
-#define HUD_KEY_SIZE    32
-#define HUD_NUM_Y       50
-#define HUD_SCORE_X     260
-#define HUD_LIVES_X     480
-#define HUD_HEALTH_X    660
-#define HUD_AMMO_X      860
-#define HUD_KEYS_X      1030
-#define HUD_KEY_STEP    60
+// Status bar: Wolfenstein 3D's 320x40 bar enlarged HUD_SCALE times
+// (assets/hud/status_bar.png, WIN_X x HUD_H, cut from hud.png by
+// tools/make_hud.py), drawn at the bottom of the window with the stats over
+// its boxes. digits.png holds the digits 0 to 9, HUD_DIGIT_W x HUD_DIGIT_H
+// each, side by side, keys.png the gold then the silver key (the same size),
+// faces.png HUD_FACES faces of HUD_FACE_W x HUD_FACE_H side by side and
+// weapon_icon.png the weapon's silhouette. The numbers are right aligned on
+// the HUD_*_X (their right edge, HUD_*_DIGITS digits at most), HUD_NUM_Y is
+// the top of the digits, and the keys, the face and the weapon sit at their
+// HUD_*_X/Y: all in window pixels, in the bar's own coordinates scaled: change
+// them together with the image.
+#define HUD_SCALE       4
+#define HUD_DIGIT_W     (8 * HUD_SCALE)
+#define HUD_DIGIT_H     (16 * HUD_SCALE)
+#define HUD_NUM_Y       (16 * HUD_SCALE)
+#define HUD_SCORE_X     (96 * HUD_SCALE)
+#define HUD_SCORE_DIGITS 6
+#define HUD_LIVES_X     (120 * HUD_SCALE)
+#define HUD_LIVES_DIGITS 1
+#define HUD_HEALTH_X    (192 * HUD_SCALE)
+#define HUD_HEALTH_DIGITS 3
+#define HUD_AMMO_X      (232 * HUD_SCALE)
+#define HUD_AMMO_DIGITS 2
+#define HUD_KEYS_X      (240 * HUD_SCALE)
+#define HUD_KEYS_Y      (4 * HUD_SCALE)
+#define HUD_KEYS_STEP   (16 * HUD_SCALE)
+#define HUD_FACE_W      (24 * HUD_SCALE)
+#define HUD_FACE_H      (32 * HUD_SCALE)
+#define HUD_FACE_X      (136 * HUD_SCALE)
+#define HUD_FACE_Y      (4 * HUD_SCALE)
+#define HUD_WEAPON_W    (48 * HUD_SCALE)
+#define HUD_WEAPON_H    (24 * HUD_SCALE)
+#define HUD_WEAPON_X    (256 * HUD_SCALE)
+#define HUD_WEAPON_Y    (8 * HUD_SCALE)
 #define NB_KEYS         2
+
+// A border around the 3D view (its top, left and right edges, the status bar
+// being under it): HUD_BORDER pixels in the color of the bar's background
+// (its top left pixel), then inside it a line of HUD_EDGE pixels all around
+// the view, dark on its top and left and light on its bottom and right, like
+// Wolfenstein 3D's. The minimap lies inside both (MINIMAP_MARGIN).
+#define HUD_BORDER      (4 * HUD_SCALE)
+#define HUD_EDGE        HUD_SCALE
+#define HUD_EDGE_DARK   0xFF000000
+#define HUD_EDGE_LIGHT  0xFF005858
+_Static_assert(HUD_BORDER + HUD_EDGE <= MINIMAP_MARGIN, "the border covers the minimap");
+// The face of the status bar looks at one of three ways (FACE_LOOKS), and
+// changes every FACE_NS; it hurts one level more every FACE_HEALTH_STEP
+// health points lost (FACE_LEVELS levels), and FACE_DEAD shows at no health.
+// The faces of faces.png are the looks of each level in turn, then these.
+#define FACE_LOOKS      3
+#define FACE_LEVELS     7
+#define FACE_HEALTH_STEP 16
+#define FACE_DEAD       (FACE_LOOKS * FACE_LEVELS + 1)
+#define HUD_FACES       (FACE_LOOKS * FACE_LEVELS + 3)
+#define FACE_NS         700000000
+
+_Static_assert(WIN_X == 320 * HUD_SCALE, "the status bar must span the window");
+_Static_assert(HUD_H == 40 * HUD_SCALE, "the status bar's height is not the image's");
+_Static_assert(HUD_FACES == 24, "faces.png does not hold these faces");
 
 // Shade factors are fixed point: SHADE_ONE is full brightness
 #define SHADE_SHIFT     8
@@ -242,6 +284,8 @@ typedef struct      s_sdl
   Uint32          *hud_bar;
   Uint32          *hud_digits;
   Uint32          *hud_keys;
+  Uint32          *hud_faces;
+  Uint32          *hud_weapon;
   Uint32          *weapon_img;
   bool            map_open;
 } t_sdl;
@@ -482,7 +526,8 @@ void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
 int       load_hud_images(t_sdl *sdl);
-void      draw_hud(t_game *game);
+void      draw_hud(t_game *game, Uint64 now);
+int       face_image(int health, Uint64 now);
 void      draw_weapon(t_game *game, Uint64 now);
 void      dda_start(t_dda *dda, const t_player *player);
 double    dda_next(t_dda *dda);

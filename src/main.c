@@ -165,7 +165,7 @@ void          raycaster(t_game *game)
     {
       draw_minimap(game);
       draw_weapon(game, now);
-      draw_hud(game);
+      draw_hud(game, now);
     }
     render_frame(&game->sdl);
     if (handle_events(game) != 0)

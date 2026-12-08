@@ -149,6 +149,37 @@ static void   test_locks(void)
 }
 
 /*
+** The face looks one of three ways, changing with time, hurts one level more
+** every FACE_HEALTH_STEP health points, and is dead without health.
+*/
+static void   test_face(void)
+{
+  bool        seen[FACE_LOOKS];
+
+  CHECK_INT(face_image(0, 0), FACE_DEAD);
+  CHECK_INT(face_image(-5, 3 * FACE_NS), FACE_DEAD);
+  SDL_zeroa(seen);
+  for (int t = 0; t < 200; t++)
+  {
+    int       face;
+
+    face = face_image(MAX_HEALTH, (Uint64)t * FACE_NS);
+    CHECK(face >= 0 && face < FACE_LOOKS);
+    if (face >= 0 && face < FACE_LOOKS)
+      seen[face] = true;
+    // Stable within one FACE_NS
+    CHECK_INT(face_image(MAX_HEALTH, (Uint64)t * FACE_NS + FACE_NS - 1), face);
+    // The same look, one level of injury lower
+    CHECK_INT(face_image(MAX_HEALTH - FACE_HEALTH_STEP, (Uint64)t * FACE_NS), face + FACE_LOOKS);
+  }
+  for (int i = 0; i < FACE_LOOKS; i++)
+    CHECK(seen[i]);
+  CHECK_INT(face_image(1, 0) / FACE_LOOKS, FACE_LEVELS - 1);
+  CHECK_INT(face_image(MAX_HEALTH - FACE_HEALTH_STEP + 1, 0) / FACE_LOOKS, 0);
+  CHECK_INT(face_image(MAX_HEALTH - FACE_HEALTH_STEP, 0) / FACE_LOOKS, 1);
+}
+
+/*
 ** The status bar covers exactly the rows under the 3D view, and shows the
 ** stats: other numbers or keys change its pixels. Odd values must not
 ** overflow.
@@ -172,25 +203,36 @@ static void   test_hud(void)
     return;
   }
   init_stats(&game.player.stats);
-  draw_hud(&game);
-  // Nothing above the bar, the bar's own pixels in its corner
-  CHECK_INT(game.sdl.buffer[(VIEW_H - 1) * WIN_X], 0);
+  draw_hud(&game, 0);
+  // The view's border in the color of the bar's corner, the view untouched
+  // inside it, the bar's own pixels in its corner
+  CHECK_INT(game.sdl.buffer[0], game.sdl.hud_bar[0]);
+  CHECK_INT(game.sdl.buffer[(VIEW_H - 1) * WIN_X + WIN_X - 1], game.sdl.hud_bar[0]);
+  CHECK_INT(game.sdl.buffer[HUD_BORDER * WIN_X + HUD_BORDER], HUD_EDGE_DARK);
+  CHECK_INT(game.sdl.buffer[(VIEW_H - 1) * WIN_X + WIN_X / 2], HUD_EDGE_LIGHT);
+  CHECK_INT(game.sdl.buffer[(VIEW_H / 2) * WIN_X + WIN_X - HUD_BORDER - 1], HUD_EDGE_LIGHT);
+  CHECK_INT(game.sdl.buffer[(HUD_BORDER + HUD_EDGE) * WIN_X + HUD_BORDER + HUD_EDGE], 0);
+  CHECK_INT(game.sdl.buffer[(VIEW_H / 2) * WIN_X + WIN_X / 2], 0);
   CHECK_INT(game.sdl.buffer[VIEW_H * WIN_X], game.sdl.hud_bar[0]);
   CHECK_INT(game.sdl.buffer[(WIN_Y - 1) * WIN_X + WIN_X - 1], game.sdl.hud_bar[HUD_H * WIN_X - 1]);
   SDL_memcpy(plain, game.sdl.buffer, size);
   game.player.stats.score = 8888;
-  draw_hud(&game);
+  draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) != 0);
   init_stats(&game.player.stats);
-  draw_hud(&game);
+  draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) == 0);
   game.player.stats.keys = KEY_GOLD;
-  draw_hud(&game);
+  draw_hud(&game, 0);
+  CHECK(SDL_memcmp(plain, game.sdl.buffer, size) != 0);
+  init_stats(&game.player.stats);
+  game.player.stats.health = 30;
+  draw_hud(&game, 0);
   CHECK(SDL_memcmp(plain, game.sdl.buffer, size) != 0);
   game.player.stats.keys = KEY_GOLD | KEY_SILVER;
   game.player.stats.score = SDL_MAX_SINT32;
   game.player.stats.ammo = -5;
-  draw_hud(&game);
+  draw_hud(&game, 0);
   SDL_free(plain);
   free_textures(&game.sdl);
   SDL_free(game.sdl.buffer);
@@ -201,5 +243,6 @@ void          test_stats(void)
   test_pick_up();
   test_walk_items();
   test_locks();
+  test_face();
   test_hud();
 }

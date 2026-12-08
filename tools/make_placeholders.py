@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generates the placeholder images of the status bar and the pickups.
+"""Generates the placeholder images of the pickups and the locked doors.
 
 Run from the repository root: python3 tools/make_placeholders.py
 Needs Pillow. The images are drawn at 4x and shrunk, for smooth edges.
-Replace them with real art whenever it exists: only the sizes matter (see
-hds/raycaster.h for the HUD_* layout, which the status bar is drawn for).
+Replace them with real art whenever it exists: only the sizes matter. (The
+status bar's images come from tools/make_hud.py.)
 """
 
 import math
@@ -12,10 +12,6 @@ import math
 from PIL import Image, ImageDraw, ImageFont
 
 SS = 4  # supersampling factor
-WIN_X = 1280
-HUD_H = 100
-DIGIT_W, DIGIT_H = 24, 32
-KEY_SIZE = 32
 
 GOLD = (236, 190, 52)
 SILVER = (196, 204, 214)
@@ -151,55 +147,6 @@ def lock_door(color):
     return shrink(big, 256, 256)
 
 
-# Status bar, digits and keys
-
-def status_bar():
-    img = canvas(WIN_X, HUD_H, (52, 54, 58, 255))
-    d = ImageDraw.Draw(img)
-    for y in range(HUD_H):  # a vertical gradient, lighter on top
-        k = 1.25 - 0.5 * y / HUD_H
-        d.rectangle([0, y * SS, WIN_X * SS, (y + 1) * SS],
-                    fill=shade((52, 54, 58), k))
-    d.rectangle([0, 0, WIN_X * SS, 3 * SS], fill=(150, 152, 158, 255))
-    d.rectangle([0, 3 * SS, WIN_X * SS, 5 * SS], fill=(20, 20, 22, 255))
-    label = font(14 * SS)
-    fields = (("SCORE", 140, 380), ("LIVES", 420, 540), ("HEALTH", 580, 740),
-              ("AMMO", 780, 940), ("KEYS", 980, 1140))
-    for name, x0, x1 in fields:
-        box(d, x0, 12, x1, 90, (16, 18, 26, 255), (120, 124, 132, 255), 2, 6)
-        d.text((((x0 + x1) / 2) * SS, 24 * SS), name, font=label,
-               fill=(190, 194, 204, 255), anchor="mm")
-    for cx in (1030, 1090):  # the two key slots
-        box(d, cx - 21, 46, cx + 21, 86, (30, 34, 44, 255), (70, 74, 84, 255), 2, 4)
-    return shrink(img, WIN_X, HUD_H)
-
-
-def digits():
-    img = canvas(10 * DIGIT_W, DIGIT_H)
-    d = ImageDraw.Draw(img)
-    f = font(28 * SS)
-    for i in range(10):
-        cx = (i * DIGIT_W + DIGIT_W / 2) * SS
-        cy = DIGIT_H / 2 * SS
-        d.text((cx + SS, cy + SS), str(i), font=f, fill=(0, 0, 0, 200), anchor="mm")
-        d.text((cx, cy), str(i), font=f, fill=(244, 226, 150, 255), anchor="mm")
-    return shrink(img, 10 * DIGIT_W, DIGIT_H)
-
-
-def keys():
-    img = canvas(2 * KEY_SIZE, KEY_SIZE)
-    d = ImageDraw.Draw(img)
-    for i, color in enumerate((GOLD, SILVER)):
-        dark = shade(color, 0.55)
-        cx = i * KEY_SIZE + 10
-        ellipse(d, cx - 8, 3, cx + 8, 19, color, dark, 1.5)
-        ellipse(d, cx - 3.5, 7.5, cx + 3.5, 14.5, (0, 0, 0, 0), dark, 1.5)
-        box(d, cx - 2, 18, cx + 2, 30, color, dark, 1.2, 1)
-        box(d, cx + 1, 24, cx + 7, 27, color, dark, 1, 1)
-        box(d, cx + 1, 28, cx + 5, 31, color, dark, 1, 1)
-    return shrink(img, 2 * KEY_SIZE, KEY_SIZE)
-
-
 def main():
     for name, img in (
         ("assets/sprites/medkit.png", medkit()),
@@ -209,9 +156,6 @@ def main():
         ("assets/sprites/treasure.png", treasure()),
         ("assets/textures/door_gold.png", lock_door(GOLD)),
         ("assets/textures/door_silver.png", lock_door(SILVER)),
-        ("assets/hud/status_bar.png", status_bar()),
-        ("assets/hud/digits.png", digits()),
-        ("assets/hud/keys.png", keys()),
     ):
         img.save(name)
         print(name, img.size)

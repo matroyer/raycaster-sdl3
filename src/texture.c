@@ -353,15 +353,15 @@ static int    load_hud_image(const char *base_path, const char *file, int w, int
 }
 
 /*
-** Loads the images of the status bar (see hud.c): the bar, the digits and
-** the keys, and the weapon's frames.
+** Loads the images of the status bar (see hud.c): the bar, the digits,
+** the keys, the faces, the weapon's icon, and the weapon's frames.
 */
 int           load_hud_images(t_sdl *sdl)
 {
   const char  *base_path;
 
   base_path = get_base_path();
-  return (load_hud_image(base_path, "assets/hud/status_bar.png", WIN_X, HUD_H, &sdl->hud_bar) || load_hud_image(base_path, "assets/hud/digits.png", 10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits) || load_hud_image(base_path, "assets/hud/keys.png", NB_KEYS * HUD_KEY_SIZE, HUD_KEY_SIZE, &sdl->hud_keys) || load_hud_image(base_path, "assets/hud/pistol.png", WEAPON_FRAMES * WEAPON_W, WEAPON_H, &sdl->weapon_img) ? -1 : 0);
+  return (load_hud_image(base_path, "assets/hud/status_bar.png", WIN_X, HUD_H, &sdl->hud_bar) || load_hud_image(base_path, "assets/hud/digits.png", 10 * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_digits) || load_hud_image(base_path, "assets/hud/keys.png", NB_KEYS * HUD_DIGIT_W, HUD_DIGIT_H, &sdl->hud_keys) || load_hud_image(base_path, "assets/hud/faces.png", HUD_FACES * HUD_FACE_W, HUD_FACE_H, &sdl->hud_faces) || load_hud_image(base_path, "assets/hud/weapon_icon.png", HUD_WEAPON_W, HUD_WEAPON_H, &sdl->hud_weapon) || load_hud_image(base_path, "assets/hud/pistol.png", WEAPON_FRAMES * WEAPON_W, WEAPON_H, &sdl->weapon_img) ? -1 : 0);
 }
 
 /*
@@ -401,6 +401,10 @@ void          free_textures(t_sdl *sdl)
   sdl->hud_digits = NULL;
   SDL_free(sdl->hud_keys);
   sdl->hud_keys = NULL;
+  SDL_free(sdl->hud_faces);
+  sdl->hud_faces = NULL;
+  SDL_free(sdl->hud_weapon);
+  sdl->hud_weapon = NULL;
   SDL_free(sdl->weapon_img);
   sdl->weapon_img = NULL;
   free_level_textures(sdl);
