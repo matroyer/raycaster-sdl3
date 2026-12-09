@@ -47,7 +47,10 @@ static int    crt_texel(double pos, int size, Uint8 *frac)
 ** as is and the edges bow outwards, as on a convex tube, so the image's
 ** corners fall off the screen. The brightness is the screen's coverage
 ** (crt_cover: black past the edges and in the rounded corners) times a
-** vignette that darkens the edges by up to CRT_VIGNETTE.
+** vignette that darkens the edges by up to CRT_VIGNETTE, times the
+** scanlines: the last row of every CRT_SCAN_PERIOD is darkened by
+** CRT_SCANLINE. They follow the screen's rows, not the bulge, as the
+** tube's beam does.
 */
 int           init_crt(t_sdl *sdl)
 {
@@ -74,6 +77,8 @@ int           init_crt(t_sdl *sdl)
       sx = (u * (1.0 + CRT_CURVE * v * v) + 1.0) * WIN_X / 2.0;
       sy = (v * (1.0 + CRT_CURVE * u * u) + 1.0) * WIN_Y / 2.0;
       light = crt_cover(sx, sy) * (1.0 - CRT_VIGNETTE * (u * u + v * v) / 2.0);
+      if (y % CRT_SCAN_PERIOD == CRT_SCAN_PERIOD - 1)
+        light *= 1.0 - CRT_SCANLINE;
       px->shade = (Uint16)SDL_lround(light * SHADE_ONE);
       px->src = crt_texel(sy, WIN_Y, &px->fy) * WIN_X + crt_texel(sx, WIN_X, &px->fx);
     }

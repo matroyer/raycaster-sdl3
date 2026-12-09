@@ -404,6 +404,11 @@ static void   test_crt(void)
     CHECK(sdl.crt_buffer[WIN_Y / 2 * WIN_X] != 0);
     CHECK(sdl.crt_buffer[WIN_X / 2] != 0);
     CHECK((sdl.crt_buffer[WIN_Y / 2 * WIN_X] & 0xFF) < (color & 0xFF));
+    // The scanlines: the last row of every CRT_SCAN_PERIOD is darker than
+    // the row above it (WIN_Y / 2 is the first row of a period, lit as the
+    // middle of the screen)
+    CHECK_INT(WIN_Y / 2 % CRT_SCAN_PERIOD, 0);
+    CHECK((sdl.crt_buffer[(WIN_Y / 2 + CRT_SCAN_PERIOD - 1) * WIN_X + WIN_X / 2] & 0xFF) < (sdl.crt_buffer[(WIN_Y / 2 + CRT_SCAN_PERIOD - 2) * WIN_X + WIN_X / 2] & 0xFF));
     // Seen through the effect, a gradient keeps its direction
     for (int i = 0; i < WIN_X * WIN_Y; i++)
       sdl.buffer[i] = (i % WIN_X) * 255 / (WIN_X - 1);

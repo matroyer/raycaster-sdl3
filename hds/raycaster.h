@@ -142,11 +142,15 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 // v * (1 + CRT_CURVE * u²) for u, v from -1 to 1 across the screen, so its
 // edges bow outwards and its corners fall off the screen; the screen's
 // corners are rounded by CRT_CORNER pixels, and the edges darkened by up
-// to CRT_VIGNETTE (0 for none)
+// to CRT_VIGNETTE (0 for none); one screen row in every CRT_SCAN_PERIOD is
+// a scanline, darkened by CRT_SCANLINE (0 for none)
 #define CRT_CURVE       0.05
 #define CRT_CORNER      36
 #define CRT_VIGNETTE    0.35
+#define CRT_SCAN_PERIOD 3
+#define CRT_SCANLINE    0.3
 
+_Static_assert(CRT_SCAN_PERIOD >= 2, "CRT_SCAN_PERIOD must leave rows between the scanlines");
 _Static_assert(CRT_CORNER >= 0 && 2 * CRT_CORNER <= WIN_Y, "CRT_CORNER does not fit in the window");
 
 // FPS counter: refreshed every FPS_REFRESH_NS, drawn FPS_SCALE times the
