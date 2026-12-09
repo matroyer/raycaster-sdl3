@@ -137,6 +137,18 @@ _Static_assert(TEX_W > 0 && (TEX_W & (TEX_W - 1)) == 0, "TEX_W must be a power o
 _Static_assert(TEX_H > 0 && (TEX_H & (TEX_H - 1)) == 0, "TEX_H must be a power of 2");
 _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >= 1, "MIP_LEVELS is too high for TEX_W x TEX_H");
 
+// CRT effect (src/crt.c), applied to the whole image: the screen bulges
+// like an old convex tube, the image sampled at u * (1 + CRT_CURVE * v²),
+// v * (1 + CRT_CURVE * u²) for u, v from -1 to 1 across the screen, so its
+// edges bow outwards and its corners fall off the screen; the screen's
+// corners are rounded by CRT_CORNER pixels, and the edges darkened by up
+// to CRT_VIGNETTE (0 for none)
+#define CRT_CURVE       0.05
+#define CRT_CORNER      36
+#define CRT_VIGNETTE    0.35
+
+_Static_assert(CRT_CORNER >= 0 && 2 * CRT_CORNER <= WIN_Y, "CRT_CORNER does not fit in the window");
+
 // FPS counter: refreshed every FPS_REFRESH_NS, drawn FPS_SCALE times the
 // size of SDL's 8x8 debug font, FPS_MARGIN pixels from the top left corner
 #define FPS_REFRESH_NS  500000000
@@ -266,12 +278,27 @@ typedef struct      s_sprite_tex
   Uint32          *icon;
 } t_sprite_tex;
 
+// A pixel of the screen seen through the CRT effect: the image's pixel src
+// (y * WIN_X + x) at the top left of the 2x2 it samples bilinearly, the
+// weights fx and fy (0..255, /256) of the pixels right of and below it,
+// and its brightness, shade / SHADE_ONE (0: black).
+typedef struct      s_crt_px
+{
+  Uint32          src;
+  Uint8           fx;
+  Uint8           fy;
+  Uint16          shade;
+} t_crt_px;
+
 typedef struct      s_sdl
 {
   SDL_Window      *window;
   SDL_Renderer    *renderer;
   SDL_Texture     *screen;
   Uint32          *buffer;
+  t_crt_px        *crt_map;
+  Uint32          *crt_buffer;
+  bool            crt_on;
   t_texture       *textures;
   int             nb_textures;
   t_sprite_tex    *sprite_tex;
@@ -522,6 +549,9 @@ int       load_textures(t_sdl *sdl, const t_level *level);
 int       load_sprite_textures(t_sdl *sdl, const t_level *level);
 void      free_level_textures(t_sdl *sdl);
 void      free_textures(t_sdl *sdl);
+int       init_crt(t_sdl *sdl);
+void      free_crt(t_sdl *sdl);
+void      apply_crt(t_sdl *sdl);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);

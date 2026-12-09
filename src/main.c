@@ -40,6 +40,9 @@ int           init(t_game *game)
     fprintf(stderr,"Screen buffer allocation failed\n");
     return (-1);
   }
+  if (init_crt(sdl) != 0)
+    return (-1);
+  sdl->crt_on = true;
   if (load_level(&game->level, LEVEL_FILE) != 0)
     return (-1);
   init_player(&game->player, &game->level);
@@ -59,6 +62,7 @@ void          cleanup(t_game *game)
   free_taken(game);
   free_textures(sdl);
   SDL_free(sdl->buffer);
+  free_crt(sdl);
   if (sdl->screen)
     SDL_DestroyTexture(sdl->screen);
   if (sdl->renderer)
@@ -68,9 +72,15 @@ void          cleanup(t_game *game)
   SDL_Quit();
 }
 
+/*
+** Shows the buffer, through the CRT effect (see crt.c) while it is on,
+** then the FPS counter over it.
+*/
 void          render_frame(t_sdl *sdl)
 {
-  SDL_UpdateTexture(sdl->screen, NULL, sdl->buffer, WIN_X * sizeof(Uint32));
+  if (sdl->crt_on)
+    apply_crt(sdl);
+  SDL_UpdateTexture(sdl->screen, NULL, sdl->crt_on ? sdl->crt_buffer : sdl->buffer, WIN_X * sizeof(Uint32));
   SDL_RenderTexture(sdl->renderer, sdl->screen, NULL, NULL);
   update_fps(sdl);
   draw_fps(sdl);
@@ -108,7 +118,7 @@ static void   set_map_open(t_sdl *sdl, bool open)
 ** read_move); here, the mouse turns the view, Space or E uses what the
 ** player looks at, M or Tab opens and closes the full screen map, Escape
 ** closes it, or quits when it is closed, F toggles the full screen (the
-** image keeps its aspect ratio, with black bars). The left click fires (and holding
+** image keeps its aspect ratio, with black bars), C the CRT effect. The left click fires (and holding
 ** it keeps firing, see raycaster).
 */
 int           handle_events(t_game *game)
@@ -128,6 +138,11 @@ int           handle_events(t_game *game)
     if (event.key.key == SDLK_F)
     {
       SDL_SetWindowFullscreen(game->sdl.window, !(SDL_GetWindowFlags(game->sdl.window) & SDL_WINDOW_FULLSCREEN));
+      continue;
+    }
+    if (event.key.key == SDLK_C)
+    {
+      game->sdl.crt_on = !game->sdl.crt_on;
       continue;
     }
     if (event.key.key == SDLK_ESCAPE && !game->sdl.map_open)

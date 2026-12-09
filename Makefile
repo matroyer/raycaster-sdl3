@@ -15,7 +15,8 @@ SRC		=	./src/main.c	\
 			./src/stats.c	\
 			./src/hud.c		\
 			./src/dda.c		\
-			./src/weapon.c
+			./src/weapon.c	\
+			./src/crt.c
 
 TEST_SRC	=	./tests/main.c			\
 				./tests/test_level.c	\

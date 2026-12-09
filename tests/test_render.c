@@ -375,8 +375,48 @@ static void   test_taken(void)
   free_game(&game);
 }
 
+/*
+** The CRT effect on a plain image: the middle of the screen shows it
+** unchanged, the corners are black (rounded off), the edges are darker
+** than the middle, and the middle of each edge still shows the image (the
+** bulge only takes the corners off).
+*/
+static void   test_crt(void)
+{
+  t_sdl       sdl;
+  Uint32      color;
+
+  SDL_zero(sdl);
+  color = 0xC08040;
+  sdl.buffer = SDL_malloc(WIN_X * WIN_Y * sizeof(Uint32));
+  if (!sdl.buffer || init_crt(&sdl) != 0)
+    check_failed(__FILE__, __LINE__, "the CRT effect does not initialize");
+  else
+  {
+    for (int i = 0; i < WIN_X * WIN_Y; i++)
+      sdl.buffer[i] = color;
+    apply_crt(&sdl);
+    CHECK_INT(sdl.crt_buffer[WIN_Y / 2 * WIN_X + WIN_X / 2], color);
+    CHECK_INT(sdl.crt_buffer[0], 0);
+    CHECK_INT(sdl.crt_buffer[WIN_X - 1], 0);
+    CHECK_INT(sdl.crt_buffer[(WIN_Y - 1) * WIN_X], 0);
+    CHECK_INT(sdl.crt_buffer[WIN_X * WIN_Y - 1], 0);
+    CHECK(sdl.crt_buffer[WIN_Y / 2 * WIN_X] != 0);
+    CHECK(sdl.crt_buffer[WIN_X / 2] != 0);
+    CHECK((sdl.crt_buffer[WIN_Y / 2 * WIN_X] & 0xFF) < (color & 0xFF));
+    // Seen through the effect, a gradient keeps its direction
+    for (int i = 0; i < WIN_X * WIN_Y; i++)
+      sdl.buffer[i] = (i % WIN_X) * 255 / (WIN_X - 1);
+    apply_crt(&sdl);
+    CHECK((sdl.crt_buffer[WIN_Y / 2 * WIN_X + WIN_X / 4] & 0xFF) < (sdl.crt_buffer[WIN_Y / 2 * WIN_X + 3 * WIN_X / 4] & 0xFF));
+  }
+  SDL_free(sdl.buffer);
+  free_crt(&sdl);
+}
+
 void          test_render(void)
 {
+  test_crt();
   test_smoke();
   test_zbuffer();
   test_fade();
