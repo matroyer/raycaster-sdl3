@@ -74,7 +74,7 @@ void          cleanup(t_game *game)
 
 /*
 ** Shows the buffer, through the CRT effect (see crt.c) while it is on,
-** then the FPS counter over it.
+** with its scanlines, then the FPS counter over it.
 */
 void          render_frame(t_sdl *sdl)
 {
@@ -82,6 +82,8 @@ void          render_frame(t_sdl *sdl)
     apply_crt(sdl);
   SDL_UpdateTexture(sdl->screen, NULL, sdl->crt_on ? sdl->crt_buffer : sdl->buffer, WIN_X * sizeof(Uint32));
   SDL_RenderTexture(sdl->renderer, sdl->screen, NULL, NULL);
+  if (sdl->crt_on)
+    draw_scanlines(sdl->renderer);
   update_fps(sdl);
   draw_fps(sdl);
   SDL_RenderPresent(sdl->renderer);
@@ -118,7 +120,7 @@ static void   set_map_open(t_sdl *sdl, bool open)
 ** read_move); here, the mouse turns the view, Space or E uses what the
 ** player looks at, M or Tab opens and closes the full screen map, Escape
 ** closes it, or quits when it is closed, F toggles the full screen (the
-** image keeps its aspect ratio, with black bars), C the CRT effect. The left click fires (and holding
+** image keeps its aspect ratio, with black bars), C (by position, without Ctrl, Alt or the logo key) the CRT effect. The left click fires (and holding
 ** it keeps firing, see raycaster).
 */
 int           handle_events(t_game *game)
@@ -140,7 +142,7 @@ int           handle_events(t_game *game)
       SDL_SetWindowFullscreen(game->sdl.window, !(SDL_GetWindowFlags(game->sdl.window) & SDL_WINDOW_FULLSCREEN));
       continue;
     }
-    if (event.key.key == SDLK_C)
+    if (event.key.scancode == SDL_SCANCODE_C && !(event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)))
     {
       game->sdl.crt_on = !game->sdl.crt_on;
       continue;

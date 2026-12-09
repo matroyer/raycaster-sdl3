@@ -404,11 +404,9 @@ static void   test_crt(void)
     CHECK(sdl.crt_buffer[WIN_Y / 2 * WIN_X] != 0);
     CHECK(sdl.crt_buffer[WIN_X / 2] != 0);
     CHECK((sdl.crt_buffer[WIN_Y / 2 * WIN_X] & 0xFF) < (color & 0xFF));
-    // The scanlines: the last row of every CRT_SCAN_PERIOD is darker than
-    // the row above it (WIN_Y / 2 is the first row of a period, lit as the
-    // middle of the screen)
-    CHECK_INT(WIN_Y / 2 % CRT_SCAN_PERIOD, 0);
-    CHECK((sdl.crt_buffer[(WIN_Y / 2 + CRT_SCAN_PERIOD - 1) * WIN_X + WIN_X / 2] & 0xFF) < (sdl.crt_buffer[(WIN_Y / 2 + CRT_SCAN_PERIOD - 2) * WIN_X + WIN_X / 2] & 0xFF));
+    // Rows are all lit alike: the scanlines are not in the image
+    CHECK_INT(sdl.crt_buffer[(WIN_Y / 2 + 1) * WIN_X + WIN_X / 2], color);
+    CHECK_INT(sdl.crt_buffer[(WIN_Y / 2 + 2) * WIN_X + WIN_X / 2], color);
     // Seen through the effect, a gradient keeps its direction
     for (int i = 0; i < WIN_X * WIN_Y; i++)
       sdl.buffer[i] = (i % WIN_X) * 255 / (WIN_X - 1);
@@ -419,9 +417,32 @@ static void   test_crt(void)
   free_crt(&sdl);
 }
 
+/*
+** The scanlines keep their share of rows at any window size, in whole
+** pixels: the pitch grows with the scale, every line has a thickness that
+** leaves room between them.
+*/
+static void   test_scanlines(void)
+{
+  int         thickness;
+
+  CHECK_INT(scanline_pitch(WIN_Y, &thickness), CRT_SCAN_PERIOD);
+  CHECK_INT(thickness, 1);
+  CHECK_INT(scanline_pitch(2 * WIN_Y, &thickness), 2 * CRT_SCAN_PERIOD);
+  CHECK_INT(thickness, 2);
+  CHECK_INT(scanline_pitch(WIN_Y / 2, &thickness), 2);
+  CHECK_INT(thickness, 1);
+  for (int h = WIN_Y / 2; h <= 4 * WIN_Y; h += 37)
+  {
+    int pitch = scanline_pitch(h, &thickness);
+    CHECK(thickness >= 1 && thickness < pitch);
+  }
+}
+
 void          test_render(void)
 {
   test_crt();
+  test_scanlines();
   test_smoke();
   test_zbuffer();
   test_fade();

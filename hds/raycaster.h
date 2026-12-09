@@ -142,8 +142,11 @@ _Static_assert((TEX_W >> (MIP_LEVELS - 1)) >= 1 && (TEX_H >> (MIP_LEVELS - 1)) >
 // v * (1 + CRT_CURVE * u²) for u, v from -1 to 1 across the screen, so its
 // edges bow outwards and its corners fall off the screen; the screen's
 // corners are rounded by CRT_CORNER pixels, and the edges darkened by up
-// to CRT_VIGNETTE (0 for none); one screen row in every CRT_SCAN_PERIOD is
-// a scanline, darkened by CRT_SCANLINE (0 for none)
+// to CRT_VIGNETTE (0 for none); one row in every CRT_SCAN_PERIOD of the
+// image is a scanline, darkened by CRT_SCANLINE (0 for none). The
+// scanlines are not part of the image: they are drawn over the window's
+// own pixels, with the same share of rows at any scale, so a scaled window
+// does not make them uneven
 #define CRT_CURVE       0.05
 #define CRT_CORNER      36
 #define CRT_VIGNETTE    0.35
@@ -301,6 +304,7 @@ typedef struct      s_sdl
   SDL_Texture     *screen;
   Uint32          *buffer;
   t_crt_px        *crt_map;
+  Uint16          *crt_span;
   Uint32          *crt_buffer;
   bool            crt_on;
   t_texture       *textures;
@@ -556,6 +560,8 @@ void      free_textures(t_sdl *sdl);
 int       init_crt(t_sdl *sdl);
 void      free_crt(t_sdl *sdl);
 void      apply_crt(t_sdl *sdl);
+int       scanline_pitch(int height, int *thickness);
+void      draw_scanlines(SDL_Renderer *renderer);
 void      update_fps(t_sdl *sdl);
 void      draw_fps(t_sdl *sdl);
 int       load_minimap_icons(t_sdl *sdl);
